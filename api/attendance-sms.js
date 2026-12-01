@@ -7,6 +7,9 @@ class RequestError extends Error {
 
 const string = value => ({stringValue:value});
 const unpack = value => value?.stringValue || "";
+const readNumber = value => Number(value?.doubleValue ?? value?.integerValue ?? NaN);
+const attendanceId = /^attendance_\d{4}-\d{2}-\d{2}$/;
+const assessmentId = /^assessment_[12]-[1-5]_\d{4}-\d{2}-\d{2}_(?:[A-Za-z0-9_.!~*'()-]|%[0-9A-F]{2}){1,960}$/i;
 const stamp = (status, sid = "") => ({
   mapValue:{fields:{status:string(status),sid:string(sid),updatedAt:string(new Date().toISOString())}}
 });
@@ -23,8 +26,9 @@ export default async function handler(req, res) {
 
   if(!/^Bearer \S+$/.test(authorization))
     return res.status(401).json({error:"Sign-in required."});
-  if(typeof uid!=="string"||typeof id!=="string"||!/^[\w-]{1,128}$/.test(uid)||!/^attendance_\d{4}-\d{2}-\d{2}$/.test(id))
-    return res.status(400).json({error:"Invalid attendance record."});
+  const assessment = typeof id === "string" && assessmentId.test(id);
+  if(typeof uid!=="string"||typeof id!=="string"||!/^[\w-]{1,128}$/.test(uid)||(!assessment&&!attendanceId.test(id)))
+    return res.status(400).json({error:"Invalid student record."});
   if(!project||!apiKey||!sender)
     return res.status(503).json({error:"SMS provider setup is required."});
 
@@ -35,7 +39,7 @@ export default async function handler(req, res) {
       ...options,headers:{Authorization:authorization,"Content-Type":"application/json"},
       signal:AbortSignal.timeout(8000)
     });
-    if(!response.ok) throw new RequestError(response.status,response.status===403?"Admin access required.":"Attendance record could not be accessed or changed.");
+    if(!response.ok) throw new RequestError(response.status,response.status===403?"Admin access required.":"Student record could not be accessed or changed.");
     return response.json();
   }
 
@@ -45,15 +49,28 @@ export default async function handler(req, res) {
   }
 
   try {
-    const path="students/"+uid+"/records/"+id;
+    const path="students/"+uid+"/records/"+encodeURIComponent(id);
     const [student,record]=await Promise.all([firestore("students/"+uid),firestore(path)]);
     const fields=record.fields;
     const message=fields.message?.mapValue.fields || {};
     const sid=unpack(message.sid);
     const status=unpack(message.status);
 
-    if(unpack(fields.kind)!=="attendance"||unpack(fields.state)!=="absent")
-      throw new RequestError(409,"The record is no longer marked absent.");
+    let text;
+    const name=unpack(student.fields.name);
+    const date=unpack(fields.date);
+    if (assessment) {
+      const score=readNumber(fields.score);
+      const total=readNumber(fields.total);
+      const topic=unpack(fields.topic);
+      if (unpack(fields.kind)!=="assessment"||!topic||!Number.isFinite(score)||!Number.isFinite(total)||score<0||total<=0||score>total)
+        throw new RequestError(409,"The assessment does not have a valid saved score.");
+      text="সায়েমস কেমিস্ট্রি: "+name+" | "+date+" | "+topic+" | প্রাপ্ত নম্বর "+score+"/"+total+"।";
+    } else {
+      if(unpack(fields.kind)!=="attendance"||unpack(fields.state)!=="absent")
+        throw new RequestError(409,"The record is no longer marked absent.");
+      text="সায়েমস কেমিস্ট্রি: "+name+" "+date+" তারিখে ক্লাসে অনুপস্থিত ছিল।";
+    }
     if(sid||["sending","unknown","submitted"].includes(status))
       return res.status(200).json({status});
 
@@ -66,7 +83,7 @@ export default async function handler(req, res) {
     data.set("senderid",sender);
     data.set("type","text");
     data.set("number",guardian.slice(1));
-    data.set("message","সায়েমস কেমিস্ট্রি: "+unpack(student.fields.name)+" "+unpack(fields.date)+" তারিখে ক্লাসে অনুপস্থিত ছিল।");
+    data.set("message",text);
 
     // A conditional write verifies admin permission and prevents concurrent sends.
     await patch(path,stamp("sending"),record.updateTime);

@@ -106,7 +106,7 @@ function render() {
       render();
     };
   }
-  if (tab==="assessment") mountAssessmentAdmin($("entries"), db, students);
+  if (tab==="assessment") mountAssessmentAdmin($("entries"), db, students, requestGuardianSMS, describeSMS);
   else if (tab==="spotlight") mountSpotlightAdmin($("entries"), db, students);
   else renderEntries();
 }
@@ -179,18 +179,29 @@ async function refreshList() {
     } else if(version===listVersion && ready) { entries=[]; renderEntries(); }
   } catch { if(version===listVersion&&$("editor-status")) $("editor-status").textContent=tr("রেকর্ড লোড হয়নি।","Records could not be loaded."); }
 }
-async function sendSMS(uid,id) {
+async function requestGuardianSMS(uid,id) {
   const token=await auth.currentUser.getIdToken();
   const response=await fetch("/api/attendance-sms",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({uid,id})});
   const result=await response.json().catch(()=>({}));
   if(!response.ok) throw new Error(result.error || "SMS service could not be reached.");
-  if (result.status === "rejected (1011)") {
-    throw new Error(tr("BulkSMSBD অ্যাকাউন্ট খুঁজে পায়নি (১০১১)। Vercel-এ API key ও অনুমোদিত Sender ID যাচাই করুন।","BulkSMSBD could not find the account (1011). Verify the API key and approved Sender ID in Vercel."));
+  return result.status;
+}
+
+function describeSMS(status) {
+  if (status === "rejected (1011)") {
+    return tr("BulkSMSBD অ্যাকাউন্ট খুঁজে পায়নি (১০১১)। Vercel-এ API key ও অনুমোদিত Sender ID যাচাই করুন।","BulkSMSBD could not find the account (1011). Verify the API key and approved Sender ID in Vercel.");
   }
-  if (result.status === "submitted") {
-    result.status = tr("BulkSMSBD গ্রহণ করেছে। ডেলিভারি রিপোর্ট প্রোভাইডারে দেখুন।","Accepted by BulkSMSBD. Check the provider report for delivery.");
+  if (status === "submitted") {
+    return tr("BulkSMSBD গ্রহণ করেছে। ডেলিভারি রিপোর্ট প্রোভাইডারে দেখুন।","Accepted by BulkSMSBD. Check the provider report for delivery.");
   }
-  return result;
+  if (status === "sending" || status === "unknown") {
+    return tr("SMS-এর ফল নিশ্চিত নয়। BulkSMSBD রিপোর্ট দেখুন।","SMS outcome is unconfirmed. Check the BulkSMSBD report.");
+  }
+  return status || tr("SMS পাঠানো হয়নি।","SMS was not sent.");
+}
+
+async function sendSMS(uid,id) {
+  return {status:describeSMS(await requestGuardianSMS(uid,id))};
 }
 async function save(event) {
   event.preventDefault();
