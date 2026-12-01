@@ -50,12 +50,13 @@ Firebase ও অ্যাকাউন্ট
 
 অনুপস্থিতির SMS
 ----------------
-Vercel-এর Environment Variables-এ FIREBASE_PROJECT_ID, TWILIO_ACCOUNT_SID,
-TWILIO_AUTH_TOKEN এবং TWILIO_FROM দিন, তারপর পুনরায় ডেপ্লয় করুন।
-পাবলিক JavaScript-এ কখনো Twilio টোকেন রাখবেন না।
+Vercel-এর Environment Variables-এ FIREBASE_PROJECT_ID, BULKSMSBD_API_KEY
+এবং BULKSMSBD_SENDER_ID দিন, তারপর পুনরায় ডেপ্লয় করুন।
+API key গোপন রাখুন এবং BulkSMSBD-তে ওই অ্যাকাউন্টের অনুমোদিত Sender ID ব্যবহার করুন।
 প্রোভাইডারে বাংলাদেশে মেসেজ পাঠাতে অনুমোদিত sender ও অভিভাবকের সম্মত নম্বর ব্যবহার করুন।
-অনুপস্থিতি সেভ হলে সাইট একবার SMS পাঠানোর চেষ্টা করে। অ্যাডমিনের রেকর্ডে SMS বাটনে
-ক্লিক করলে পাঠানো মেসেজের ডেলিভারি স্ট্যাটাস দেখা যায়। SMS ফলাফল sending বা unknown
+অনুপস্থিতি সেভ হলে সাইট SMS পাঠানোর চেষ্টা করে। submitted মানে BulkSMSBD অনুরোধ
+গ্রহণ করেছে। চূড়ান্ত ডেলিভারি রিপোর্ট BulkSMSBD-তে দেখুন। 1011 এলে অ্যাকাউন্ট ও API key যাচাই করুন।
+SMS ফলাফল sending বা unknown
 থাকলে আগে প্রোভাইডারের লগে যাচাই করুন, যাতে ভুল করে একই মেসেজ দুইবার না যায়।
 পরবর্তীতে হাজিরা সংশোধন করলে সেটি প্রোফাইলে প্রতিফলিত হয় ও পুরোনো SMS রেকর্ড থাকে।
 

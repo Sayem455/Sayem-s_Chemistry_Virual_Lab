@@ -1,5 +1,5 @@
 import {$, bindAuth, connect, escapeHTML as h, lang, languageButton, rows, safeURL, setupMessage, tr} from "./shared.js";
-import {chapters, starter, starterQuiz, types} from "./content.js";
+import {chapters, starter, starterQuiz, types, chapterReview} from "./content.js";
 import {qualitativeSlideGroups} from "./qualitative-slides.js";
 let chapter = "1-2";
 let resources = [];
@@ -115,6 +115,11 @@ function render() {
   renderDashboard();
 }
 function renderChapter() {
+  const [summary, summaryEn, prompt, promptEn, answer, answerEn] = chapterReview[chapter];
+  const review = '<section class="sc-card"><h2>'+tr("অধ্যায় রিভিশন","Chapter review")+'</h2><p>'+
+    h(tr(summary,summaryEn))+'</p><h3>'+tr("লিখিত অনুশীলন","Written practice")+'</h3><p>'+
+    h(tr(prompt,promptEn))+'</p><details><summary>'+tr("উত্তরের ইঙ্গিত","Answer outline")+
+    '</summary><p>'+h(tr(answer,answerEn))+'</p></details></section>';
   const items = [...starter,...resources,...privateResources].filter(item=>item.chapter===chapter);
   const groups = Object.entries(types).map(([type,names])=>{
     const links = items.filter(item=>item.type===type).map(resourceLink).join("");
@@ -124,7 +129,7 @@ function renderChapter() {
       (resourceList+slideGroups || '<p>'+tr("উপকরণ প্রকাশের অপেক্ষায়।","Materials pending publication.")+'</p>')+'</article>';
   }).join("");
   const questions = [...starterQuiz,...quizzes,...privateQuizzes].filter(q=>q.chapter===chapter && Array.isArray(q.options));
-  $("chapter-content").innerHTML = accessMessage() + '<p id="study-download-status" role="status"></p><div class="sc-grid">'+groups+'</div><section id="practice" class="sc-card sc-quiz"><h2>'+tr("MCQ প্র্যাকটিস","MCQ practice")+'</h2>'+
+  $("chapter-content").innerHTML = accessMessage() + review + '<p id="study-download-status" role="status"></p><div class="sc-grid">'+groups+'</div><section id="practice" class="sc-card sc-quiz"><h2>'+tr("MCQ প্র্যাকটিস","MCQ practice")+'</h2>'+
     (questions.length ? '<form id="quiz">'+questions.map((q,i)=>'<fieldset><legend>'+ (i+1)+'. '+h(tr(q.title,q.titleEn||q.title))+'</legend>'+
     tr(q.options,q.optionsEn?.length===q.options.length?q.optionsEn:q.options).map((option,j)=>'<label><input required type="radio" name="q'+i+'" value="'+j+'"> '+h(option)+'</label>').join("")+
     '<p id="feedback-'+i+'"></p></fieldset>').join("")+'<button>'+tr("উত্তর মিলিয়ে দেখো","Check answers")+'</button> <button type="reset" aria-pressed="false">'+tr("আবার শুরু করো","Try again")+'</button><p id="quiz-result" class="sc-result" role="status"></p></form>' : '<p>'+tr("এই অধ্যায়ের প্রশ্ন প্রকাশের অপেক্ষায়।","Questions for this chapter are pending publication.")+'</p>')+'</section>';
@@ -154,7 +159,7 @@ function renderDashboard() {
     return;
   }
   const table = (records, columns) => records.length ? '<div class="sc-scroll"><table class="sc-table"><tbody>'+records.map(record=>'<tr>'+columns.map(key=>'<td>'+h(record[key])+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>' : '<p>'+tr("এখনো তথ্য যোগ হয়নি।","No records yet.")+'</p>';
-  const byKind = kind => studentRecords.filter(r=>r.kind===kind).sort((a,b)=>b.date.localeCompare(a.date));
+  const byKind = kind => studentRecords.filter(r=>r.kind===kind).sort((a,b)=>String(b.date || "").localeCompare(String(a.date || "")));
   const attendance = byKind("attendance");
   const present = attendance.filter(r=>r.state==="present").length;
   const paid = byKind("fees").filter(r=>r.state==="paid").reduce((n,r)=>n+Number(r.amount),0);
@@ -185,17 +190,20 @@ async function load(userValue) {
     const studentDoc = user ? await db.doc("students/"+user.uid).get() : null;
     const studentProfile = studentDoc?.data();
     const publicly = name => db.collection(name).where("public","==",true).get();
-    const results = await Promise.all([publicly("resources"),publicly("quizzes"),publicly("notices"),
+    // Load the student records independently of optional content and notices.
+    const [recordsResult, ...results] = await Promise.allSettled([
       studentProfile ? db.collection("students/"+user.uid+"/records").get() : null,
+      publicly("resources"),publicly("quizzes"),publicly("notices"),
       studentProfile ? db.collection("notices").where("batch","==",studentProfile.batch).get() : null,
       studentProfile ? db.collection("notices").where("batch","==","").get() : null]);
     if (generation !== session) return;
-    [resources,quizzes] = results.slice(0,2).map(rows);
-    notices = [...new Map([results[2],results[4],results[5]].filter(Boolean).flatMap(rows).map(n=>[n.id,n])).values()];
+    const availableRows = result => result.status === "fulfilled" && result.value ? rows(result.value) : [];
+    [resources,quizzes] = results.slice(0,2).map(availableRows);
+    notices = [...new Map(results.slice(2).flatMap(availableRows).map(n=>[n.id,n])).values()];
     profile = studentProfile;
-    studentRecords = results[3] ? rows(results[3]) : [];
+    studentRecords = availableRows(recordsResult);
     if (user && !profile) access = { state: "student" };
-    $("auth-status").textContent = user && !profile ? tr("তোমার শিক্ষার্থী প্রোফাইল এখনো যুক্ত হয়নি।","Your student profile has not been linked.") : "";
+    $("auth-status").textContent = user && !profile ? tr("তোমার শিক্ষার্থী প্রোফাইল এখনো যুক্ত হয়নি।","Your student profile has not been linked.") : recordsResult.status === "rejected" ? tr("শিক্ষার্থীর রেকর্ড লোড হয়নি।","Student records could not be loaded.") : "";
     render();
     if (location.hash === "#marks" && !profile) $("dashboard").scrollIntoView();
     else if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
