@@ -138,9 +138,13 @@ function renderEntries() {
   box.querySelectorAll("[data-sms]").forEach(button=>button.onclick=async()=>{
     button.disabled=true;
     const record=entries.find(r=>r.id===button.dataset.sms);
-    try { await sendSMS(student,record.id,!!record.message?.sid); }
-    catch(error) { if ($("editor-status")) $("editor-status").textContent=error.message; }
-    finally { await refreshList(); }
+    let note;
+    try { note = (await sendSMS(student,record.id)).status; }
+    catch(error) { note = error.message; }
+    finally {
+      await refreshList();
+      if ($("editor-status")) $("editor-status").textContent = note;
+    }
   });
 }
 async function refreshList() {
@@ -155,15 +159,21 @@ async function refreshList() {
       if(version===listVersion && ready) { listed=result; renderEntries(); }
     } else if(uid) {
       const result=rows(await db.collection("students/"+uid+"/records").get());
-      if(version===listVersion && ready) { entries=result.sort((a,b)=>b.date.localeCompare(a.date)); renderEntries(); }
+      if(version===listVersion && ready) { entries=result.sort((a,b)=>String(b.date || "").localeCompare(String(a.date || ""))); renderEntries(); }
     } else if(version===listVersion && ready) { entries=[]; renderEntries(); }
   } catch { if(version===listVersion&&$("editor-status")) $("editor-status").textContent=tr("রেকর্ড লোড হয়নি।","Records could not be loaded."); }
 }
-async function sendSMS(uid,id,refresh=false) {
+async function sendSMS(uid,id) {
   const token=await auth.currentUser.getIdToken();
-  const response=await fetch("/api/attendance-sms",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({uid,id,refresh})});
+  const response=await fetch("/api/attendance-sms",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({uid,id})});
   const result=await response.json().catch(()=>({}));
   if(!response.ok) throw new Error(result.error || "SMS service could not be reached.");
+  if (result.status === "rejected (1011)") {
+    throw new Error(tr("BulkSMSBD অ্যাকাউন্ট খুঁজে পায়নি (১০১১)। Vercel-এ API key ও অনুমোদিত Sender ID যাচাই করুন।","BulkSMSBD could not find the account (1011). Verify the API key and approved Sender ID in Vercel."));
+  }
+  if (result.status === "submitted") {
+    result.status = tr("BulkSMSBD গ্রহণ করেছে। ডেলিভারি রিপোর্ট প্রোভাইডারে দেখুন।","Accepted by BulkSMSBD. Check the provider report for delivery.");
+  }
   return result;
 }
 async function save(event) {

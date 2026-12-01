@@ -50,3 +50,87 @@ export const starterQuiz = [
 ].map(([title,titleEn,options,optionsEn,answer,explanation,explanationEn])=>({chapter:"1-2",title,titleEn,options,optionsEn,answer,explanation,explanationEn,public:true}));
 
 starterQuiz.push(...activities);
+
+// Each entry contains a summary, a written question and an answer outline in both languages.
+export const chapterReview = {
+  "1-1": [
+    "ল্যাবরেটরিতে কাজের আগে লেবেল ও হ্যাজার্ড চিহ্ন পড়তে হয়। গগলস, ল্যাব কোট ও উপযুক্ত গ্লাভস ঝুঁকি কমায়।",
+    "Read labels and hazard pictograms before working in a lab. Goggles, a lab coat and suitable gloves reduce exposure.",
+    "একটি বোতলে ক্ষয়কারী পদার্থের চিহ্ন থাকলে কীভাবে কাজের প্রস্তুতি নেবে?",
+    "How would you prepare to handle a bottle labelled corrosive?",
+    "লেবেল ও নিরাপত্তা তথ্য পড়বে, প্রয়োজনীয় সুরক্ষা সরঞ্জাম পরবে এবং শিক্ষকের নির্দেশনা নেবে।",
+    "Read the label and safety information, use appropriate protection, and follow the teacher’s instructions."
+  ],
+  "1-2": [
+    "গুণগত বিশ্লেষণে পর্যবেক্ষণ থেকে আয়ন শনাক্ত করা হয়। শিখা পরীক্ষা ও অধঃক্ষেপ পরীক্ষা পরস্পরকে সম্পূরক করে।",
+    "Qualitative analysis uses observations to identify ions. Flame and precipitation tests provide complementary evidence.",
+    "একটি নমুনা সোনালি হলুদ শিখা দেয়। কোন আয়ন থাকতে পারে? পর্যবেক্ষণের কারণ লেখো।",
+    "A sample gives a golden-yellow flame. Which ion may be present, and why does the colour appear?",
+    "সোডিয়াম আয়ন থাকতে পারে। শিখায় উত্তেজিত সোডিয়াম পরমাণু নিম্ন শক্তিস্তরে ফিরে হলুদ আলো নির্গত করে।",
+    "Sodium ions may be present. Excited sodium atoms emit yellow light as they return to a lower energy level."
+  ],
+  "1-3": [
+    "একই পর্যায়ে কার্যকর নিউক্লীয় আধান সাধারণত বাড়ে এবং পরমাণুর ব্যাসার্ধ কমে। VSEPR দিয়ে অণুর আকৃতি অনুমান করা যায়।",
+    "Effective nuclear charge generally increases and atomic radius decreases across a period. VSEPR predicts molecular shape.",
+    "CH₄ ও NH₃-এর বন্ধন কোণ সমান নয় কেন?",
+    "Why are the bond angles in CH₄ and NH₃ different?",
+    "NH₃-এ একটি নিঃসঙ্গ ইলেকট্রন জোড় আছে। এর বিকর্ষণে H–N–H কোণ CH₄-এর 109.5° থেকে কম হয়।",
+    "NH₃ has one lone pair. Its repulsion compresses the H–N–H angle below the 109.5° angle in CH₄."
+  ],
+  "1-4": [
+    "সাম্যাবস্থায় সম্মুখ ও বিপরীত বিক্রিয়ার হার সমান। অনুঘটক উভয় বিক্রিয়ার হার বাড়ায়।",
+    "At equilibrium, forward and reverse reaction rates are equal. A catalyst speeds up both reactions.",
+    "অনুঘটক যোগ করলে সাম্য ধ্রুবকের কী পরিবর্তন হয়?",
+    "How does adding a catalyst change the equilibrium constant?",
+    "নির্দিষ্ট তাপমাত্রায় সাম্য ধ্রুবক অপরিবর্তিত থাকে। সাম্যে পৌঁছানোর সময় কমে।",
+    "At fixed temperature the equilibrium constant stays the same. Equilibrium is reached sooner."
+  ],
+  "1-5": [
+    "খাদ্য সংরক্ষণে অণুজীবের বৃদ্ধি ও রাসায়নিক পরিবর্তন নিয়ন্ত্রণ করা হয়। লবণ, চিনি ও শুকানো খাদ্যের পানি সক্রিয়তা কমাতে পারে।",
+    "Food preservation limits microbial growth and chemical changes. Salt, sugar and drying can lower water activity.",
+    "জ্যামে চিনি কীভাবে সংরক্ষণে সাহায্য করে?",
+    "How does sugar help preserve jam?",
+    "চিনি পানির সক্রিয়তা কমায়। ফলে অনেক অণুজীবের বৃদ্ধি ধীর হয়।",
+    "Sugar lowers water activity, slowing the growth of many microorganisms."
+  ],
+  "2-1": [
+    "দূষকের উৎস, রাসায়নিক রূপ ও প্রভাব আলাদা করে বিশ্লেষণ করতে হয়। অক্সিজেনের চাহিদা জলদূষণ বুঝতে সহায়তা করে।",
+    "Environmental analysis considers pollutant sources, chemical forms and effects. Oxygen demand helps assess water pollution.",
+    "পুকুরে বেশি জৈব বর্জ্য পড়লে দ্রবীভূত অক্সিজেন কমতে পারে কেন?",
+    "Why can dissolved oxygen fall when organic waste enters a pond?",
+    "অণুজীব জৈব পদার্থ ভাঙতে দ্রবীভূত অক্সিজেন ব্যবহার করে। অক্সিজেনের চাহিদা বেড়ে যায়।",
+    "Microorganisms consume dissolved oxygen while breaking down organic matter, raising oxygen demand."
+  ],
+  "2-2": [
+    "কার্যকরী মূলক জৈব যৌগের অনেক বিক্রিয়া নির্ধারণ করে। সংযোজন, প্রতিস্থাপন ও অপসারণে বন্ধনের পরিবর্তন আলাদা।",
+    "Functional groups govern many organic reactions. Addition, substitution and elimination change bonds in different ways.",
+    "ইথিনের সঙ্গে ব্রোমিনের বিক্রিয়াকে সংযোজন বলা হয় কেন?",
+    "Why is the reaction of ethene with bromine classified as addition?",
+    "C=C বন্ধনের π অংশ ভেঙে দুই কার্বনে একটি করে Br যুক্ত হয়। উৎপাদ 1,2-ডাইব্রোমোইথেন।",
+    "The π component of C=C is replaced by a C–Br bond at each carbon, forming 1,2-dibromoethane."
+  ],
+  "2-3": [
+    "মোলারিটি হলো প্রতি লিটার দ্রবণে দ্রবের মোলসংখ্যা। টাইট্রেশনে সমীকরণের মোল অনুপাত প্রয়োগ করতে হয়।",
+    "Molarity is moles of solute per litre of solution. Titration calculations use the equation’s mole ratio.",
+    "0.10 M HCl-এর 20.0 mL প্রশমিত করতে 0.10 M NaOH কত mL লাগবে?",
+    "What volume of 0.10 M NaOH neutralizes 20.0 mL of 0.10 M HCl?",
+    "সমীকরণে HCl ও NaOH-এর অনুপাত 1:1। মোলারিটি সমান, তাই NaOH লাগবে 20.0 mL।",
+    "HCl and NaOH react in a 1:1 ratio. With equal molarities, 20.0 mL of NaOH is needed."
+  ],
+  "2-4": [
+    "অ্যানোডে জারণ এবং ক্যাথোডে বিজারণ ঘটে। গ্যালভানিক কোষে বাহ্যিক বর্তনী দিয়ে ইলেকট্রন প্রবাহিত হয়।",
+    "Oxidation occurs at the anode and reduction at the cathode. Electrons travel through the external circuit of a galvanic cell.",
+    "ড্যানিয়েল কোষে Zn ও Cu ইলেকট্রোডের কোনটি অ্যানোড এবং কেন?",
+    "Which electrode is the anode in a Daniell cell, and why?",
+    "Zn অ্যানোড। সেখানে Zn → Zn²⁺ + 2e⁻ বিক্রিয়ায় জারণ হয়।",
+    "Zn is the anode. Oxidation occurs there as Zn → Zn²⁺ + 2e⁻."
+  ],
+  "2-5": [
+    "শিল্পে কাঁচামাল, শক্তি, ফলন, ব্যয় ও বর্জ্য বিবেচনা করে উৎপাদন পদ্ধতি বেছে নেওয়া হয়।",
+    "Industrial processes are selected by considering feedstocks, energy, yield, cost and waste.",
+    "অ্যামোনিয়া উৎপাদনে উচ্চ চাপ ফলন বাড়ায় কেন?",
+    "Why does higher pressure increase ammonia yield?",
+    "N₂ + 3H₂ ⇌ 2NH₃ বিক্রিয়ায় উৎপাদের দিকে গ্যাসের মোল কম। চাপ বাড়লে সাম্য সেদিকে সরে।",
+    "In N₂ + 3H₂ ⇌ 2NH₃, the product side has fewer gas moles. Higher pressure shifts equilibrium toward ammonia."
+  ]
+};

@@ -61,7 +61,7 @@ export default async function handler(req, res) {
     if(!/^\+8801[3-9]\d{8}$/.test(guardian))
       throw new RequestError(422,"Use a Bangladeshi guardian mobile number in +880 format.");
 
-    const data=new FormData();
+    const data=new URLSearchParams();
     data.set("api_key",apiKey);
     data.set("senderid",sender);
     data.set("type","text");
