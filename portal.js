@@ -1,3 +1,4 @@
+import { assessmentSheet, printAssessment } from "./assessment.js";
 import {$, bindAuth, connect, escapeHTML as h, lang, languageButton, rows, safeURL, setupMessage, tr} from "./shared.js";
 import {chapters, starter, starterQuiz, types, chapterReview} from "./content.js";
 import {qualitativeSlideGroups} from "./qualitative-slides.js";
@@ -165,11 +166,17 @@ function renderDashboard() {
   const paid = byKind("fees").filter(r=>r.state==="paid").reduce((n,r)=>n+Number(r.amount),0);
   const due = byKind("fees").filter(r=>r.state==="due").reduce((n,r)=>n+Number(r.amount),0);
   const upcoming = notices.filter(n=>!n.batch || n.batch===profile.batch).sort((a,b)=>a.date.localeCompare(b.date));
-  area.innerHTML = '<section class="sc-card"><h2>'+h(profile.name)+'</h2><p>'+h(profile.batch)+' · '+h(profile.roll)+'</p><p>'+h(user.email)+'</p><p>'+tr("উপস্থিতির হার ","Attendance ")+(attendance.length ? Math.round(100*present/attendance.length)+"%" : "—")+' · '+tr("পরিশোধ ","Paid ")+'৳'+paid+' · '+tr("বকেয়া ","Due ")+'৳'+due+'</p></section>'+
+  area.innerHTML = '<section class="sc-card"><h2>'+h(profile.name)+'</h2><p>'+h(profile.batch)+' · '+h(profile.roll)+'</p><p>'+h(user.email)+'</p><p><a class="sc-button" href="#assessment">'+tr("অ্যাসেসমেন্ট শিট","Assessment record")+'</a></p><p>'+tr("উপস্থিতির হার ","Attendance ")+(attendance.length ? Math.round(100*present/attendance.length)+"%" : "—")+' · '+tr("পরিশোধ ","Paid ")+'৳'+paid+' · '+tr("বকেয়া ","Due ")+'৳'+due+'</p></section>'+
     '<section class="sc-card"><h2>'+tr("রুটিন ও নোটিশ","Schedule and notices")+'</h2>'+table(upcoming.map(n=>({...n,title:tr(n.title,n.titleEn||n.title),body:tr(n.body,n.bodyEn||n.body)})),["date","title","body"])+'</section>'+
     '<section class="sc-card" id="marks"><h2>'+tr("মার্কশিট · সর্বশেষ নম্বর আগে","Marksheet · latest first")+'</h2>'+table(byKind("marks").map(r=>({...r,score:r.score+"/"+r.total})),["date","title","score"])+'</section>'+
     '<section class="sc-card"><h2>'+tr("হাজিরা","Attendance")+'</h2>'+table(attendance.map(r=>({...r,state:r.state==="present"?tr("উপস্থিত","Present"):tr("অনুপস্থিত","Absent")})),["date","state"])+'</section>'+
     '<section class="sc-card" id="fees"><h2>'+tr("বেতন","Fees")+'</h2><p>'+tr("ফি পরিশোধের জন্য কোচিং অফিসে যোগাযোগ করো।","Contact the coaching office to pay your fees.")+'</p>'+table(byKind("fees").map(r=>({...r,state:r.state==="paid"?tr("পরিশোধিত","Paid"):tr("বকেয়া","Due")})),["date","title","amount","state"])+'</section>';
+  const assessments = byKind("assessment");
+  area.insertAdjacentHTML("beforeend", '<section class="sc-card" id="assessment">'+assessmentSheet(profile, assessments)+
+    '<p class="assessment-actions"><button id="print-assessment" type="button">'+tr("প্রিন্ট / PDF","Print / PDF")+'</button></p></section>');
+  $("print-assessment").onclick = () => {
+    if (!printAssessment(profile, assessments)) $("auth-status").textContent = tr("প্রিন্ট উইন্ডো খুলতে পপআপের অনুমতি দিন।","Allow pop-ups to open the print sheet.");
+  };
 }
 async function load(userValue) {
   const generation = ++session;

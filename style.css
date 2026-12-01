@@ -74,3 +74,14 @@
   #admission-form { grid-template-columns: 1fr; }
   .admission-actions button { width: 100%; }
 }
+
+.student-spotlight { padding: clamp(24px, 5vw, 60px) 0; }
+.spotlight-card { padding: clamp(18px, 4vw, 40px); border: 1px solid #dce7f6; border-radius: 22px; background: linear-gradient(145deg, #edf5ff, #fff 65%); }
+.spotlight-card h2 { margin: 0 0 14px; font-size: clamp(23px, 4vw, 34px); }
+.spotlight-card h3 { margin: 5px 0; font-size: clamp(21px, 3vw, 29px); overflow-wrap: anywhere; }
+.spotlight-month, .spotlight-college { color: #405a7e; margin: 0; }
+.spotlight-table { overflow-x: auto; margin-top: 16px; }
+.spotlight-table table { width: 100%; min-width: 255px; border-collapse: collapse; text-align: start; }
+.spotlight-table th, .spotlight-table td { padding: 9px 8px; border-bottom: 1px solid #dce7f6; text-align: start; }
+.spotlight-table td { white-space: nowrap; }
+.spotlight-table small { display: block; color: #566987; font-weight: 400; }

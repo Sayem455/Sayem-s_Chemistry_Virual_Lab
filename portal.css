@@ -22,3 +22,28 @@
 .sc-slide-group li + li {
   margin-top: 0.4rem;
 }
+
+.assessment-sheet { padding: clamp(16px, 3vw, 32px); border: 1px solid #dce7f5; border-radius: 16px; background: white; color: #142449; }
+.assessment-sheet header { display: flex; align-items: center; gap: 16px; padding-bottom: 14px; border-bottom: 2px solid #285c9e; }
+.assessment-sheet header img { width: 56px; height: 56px; object-fit: contain; }
+.assessment-sheet h2 { margin: 4px 0 0; font-size: clamp(20px, 4vw, 30px); }
+.assessment-sheet dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 18px 0; }
+.assessment-sheet dt { color: #516887; font-size: .9em; }
+.assessment-sheet dd { margin: 2px 0 0; overflow-wrap: anywhere; font-weight: 600; }
+.assessment-chapter h3 { margin: 20px 0 8px; }
+.assessment-sheet tfoot { background: #f0f5fb; }
+.assessment-total { text-align: end; padding-top: 12px; }
+.assessment-print { max-width: 900px; margin: 18px auto; padding: 0 10px; }
+.assessment-print > button { margin-bottom: 12px; padding: 8px 16px; }
+.assessment-roster input { width: 100%; min-width: 70px; }
+.assessment-actions { margin: 14px 0; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  .assessment-print { margin: 0; padding: 0; }
+  .assessment-print > button { display: none; }
+  .assessment-sheet { border: 0; border-radius: 0; padding: 0; }
+  .assessment-sheet .sc-scroll { overflow: visible; }
+  .assessment-sheet tr, .assessment-sheet header, .assessment-sheet dl { break-inside: avoid; }
+  .assessment-sheet h3 { break-after: avoid; }
+  .assessment-sheet thead { display: table-header-group; }
+}
