@@ -22,8 +22,23 @@ try {
       const button = form.querySelector("button");
       button.disabled = true;
       try {
-        const data = Object.fromEntries(new FormData(form));
-        await db.collection("applications").add({...data, createdAt:new Date().toISOString()});
+        const data = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
+        if (!Object.values(data).every(Boolean)) {
+          $("admission-status").textContent = tr("সব তথ্য পূরণ করুন।", "Complete every field.");
+          return;
+        }
+        try {
+          await db.collection("applications").add({...data, createdAt:new Date().toISOString()});
+        } catch (error) {
+          // Older deployed Firestore rules reject the additional college field.
+          if (error.code !== "permission-denied") throw error;
+          const response = await fetch("/api/admission", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+          });
+          if (!response.ok) throw new Error("Admission submission failed");
+        }
         form.reset();
         $("admission-status").textContent = tr("আবেদন জমা হয়েছে।","Application submitted.");
       } catch { $("admission-status").textContent = tr("আবেদন জমা হয়নি। আবার চেষ্টা করো।","Could not submit. Try again."); }

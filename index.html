@@ -154,19 +154,30 @@
         <div class="contact-details"><div><span>⌖</span><p><small data-bn="ঠিকানা" data-en="Address">ঠিকানা</small><strong data-bn="সরদার প্লাজা (২য় তল), গভ. কলেজ মোড়, সাতক্ষীরা সদর।" data-en="Sardar Plaza (2nd Floor), Govt. College More, Satkhira Sadar.">সরদার প্লাজা (২য় তল), গভ. কলেজ মোড়, সাতক্ষীরা সদর।</strong></p></div><div><span>☎</span><p><small data-bn="ফোন" data-en="Phone">ফোন</small><strong>01936 455 773</strong></p></div><a class="btn btn-primary" href="tel:01936455773" data-bn="কল করুন ↗" data-en="Call now ↗">কল করুন ↗</a></div>
       </div>
     </section>
-    <section class="section" id="admission"><div class="container"><article class="sc-card">
-      <h2 data-bn="ভর্তির আবেদন" data-en="Admission application">ভর্তির আবেদন</h2>
-      <form id="admission-form" class="sc-form">
-        <label><span data-bn="শিক্ষার্থীর নাম" data-en="Student name">শিক্ষার্থীর নাম</span><input name="name" maxlength="100" required></label>
-        <label><span data-bn="যোগাযোগের নম্বর" data-en="Contact number">যোগাযোগের নম্বর</span><input type="tel" name="phone" pattern="\+?[0-9]{10,15}" required></label>
-        <label><span data-bn="পছন্দের কোর্স বা ব্যাচ" data-en="Preferred course or batch">পছন্দের কোর্স বা ব্যাচ</span><input name="batch" maxlength="100" required></label>
-        <button class="btn btn-primary" disabled><span data-bn="আবেদন পাঠাও" data-en="Submit application">আবেদন পাঠাও</span></button>
-        <p id="admission-status" role="status"></p>
-      </form>
-    </article></div></section>
+    <section id="admission" aria-labelledby="admission-title">
+      <div class="container">
+        <article class="admission-card">
+          <h2 id="admission-title" data-bn="ভর্তির আবেদন" data-en="Admission application">ভর্তির আবেদন</h2>
+          <form id="admission-form">
+            <label><span data-bn="শিক্ষার্থীর নাম" data-en="Student name">শিক্ষার্থীর নাম</span>
+              <input name="name" autocomplete="name" maxlength="100" required></label>
+            <label><span data-bn="যোগাযোগের নম্বর" data-en="Contact number">যোগাযোগের নম্বর</span>
+              <input type="tel" name="phone" autocomplete="tel" pattern="\+?[0-9]{10,15}" maxlength="16" required></label>
+            <label><span data-bn="কলেজের নাম" data-en="College name">কলেজের নাম</span>
+              <input name="college" autocomplete="organization" maxlength="150" required></label>
+            <label><span data-bn="পছন্দের কোর্স বা ব্যাচ" data-en="Preferred course or batch">পছন্দের কোর্স বা ব্যাচ</span>
+              <input name="batch" maxlength="100" required></label>
+            <div class="admission-actions">
+              <button class="btn btn-primary" type="submit" disabled><span data-bn="আবেদন পাঠাও" data-en="Submit application">আবেদন পাঠাও</span></button>
+              <p id="admission-status" role="status"></p>
+            </div>
+          </form>
+        </article>
+      </div>
+    </section>
   </main>
 
-  <footer><div class="container footer-inner"><a class="brand" href="#home"><img class="brand-logo" src="sayems-chemistry-logo.png" alt="Sayem’s Chemistry logo"><span class="brand-copy"><strong>Sayem’s Chemistry</strong><small>Where Concepts Create Confidence</small></span></a><p>© <span id="year"></span> Sayem’s Chemistry. <span data-bn="সর্বস্বত্ব সংরক্ষিত।" data-en="All rights reserved.">সর্বস্বত্ব সংরক্ষিত।</span></p><a href="#home" class="back-top">↑</a></div><a class="sc-admin-link" href="admin.html">Admin</a></footer>
+  <footer><div class="container footer-inner"><a class="brand" href="#home"><img class="brand-logo" src="sayems-chemistry-logo.png" alt="Sayem’s Chemistry logo"><span class="brand-copy"><strong>Sayem’s Chemistry</strong><small>Where Concepts Create Confidence</small></span></a><p>© <span id="year"></span> Sayem’s Chemistry. <span data-bn="সর্বস্বত্ব সংরক্ষিত।" data-en="All rights reserved.">সর্বস্বত্ব সংরক্ষিত।</span> <a class="sc-admin-link" href="admin.html" data-bn="অ্যাডমিন" data-en="Admin">অ্যাডমিন</a></p><a href="#home" class="back-top">↑</a></div></footer>
 
   <script src="script.js"></script>
   <script type="module" src="home.js"></script>
