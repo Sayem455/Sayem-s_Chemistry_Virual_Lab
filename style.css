@@ -85,3 +85,31 @@
 .spotlight-table th, .spotlight-table td { padding: 9px 8px; border-bottom: 1px solid #dce7f6; text-align: start; }
 .spotlight-table td { white-space: nowrap; }
 .spotlight-table small { display: block; color: #566987; font-weight: 400; }
+
+.site-header .header-brand { gap: 9px; }
+.header-emblem {
+  display: block;
+  width: clamp(34px, 9vw, 47px);
+  aspect-ratio: 868 / 1150;
+  overflow: hidden;
+  flex: none;
+}
+.header-emblem img { display: block; width: 100%; height: auto; }
+.site-header .header-brand-copy { display: grid; gap: 4px; white-space: nowrap; }
+.site-header .header-brand-copy strong {
+  color: #111;
+  font-size: clamp(15px, 4.1vw, 22px);
+  line-height: 1.12;
+}
+.header-brand-name { color: #c91b25; }
+.site-header .header-brand-copy small {
+  margin: 0;
+  color: #1754a0;
+  font-size: clamp(8px, 2vw, 10.5px);
+  font-weight: 600;
+  text-align-last: justify;
+}
+@media (max-width: 740px) {
+  .site-header .nav-wrap { gap: clamp(4px, 2vw, 12px); }
+  .site-header .menu-toggle { padding-inline: 4px; }
+}
