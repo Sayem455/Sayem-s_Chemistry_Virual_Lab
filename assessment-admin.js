@@ -8,7 +8,7 @@ const label = (bn,en,control) => '<label>'+tr(bn,en)+control+'</label>';
 const records = (db, id) => db.collection("students/"+id+"/records");
 const statusText = (element, bn, en) => { element.textContent = tr(bn, en); };
 
-export function mountAssessmentAdmin(root, db, students) {
+export function mountAssessmentAdmin(root, db, students, sendSMS, describeSMS) {
   const batches = [...new Set(students.map(student => student.batch).filter(Boolean))].sort();
   root.innerHTML = '<form class="sc-form" id="assessment-entry">'+
     label("ব্যাচ","Batch",'<select name="batch" required>'+option("","—")+batches.map(batch=>option(batch,batch)).join("")+'</select>')+
@@ -41,12 +41,62 @@ export function mountAssessmentAdmin(root, db, students) {
       const saved = await Promise.all(refs.map(ref => ref.get()));
       if (current !== version || !root.isConnected) return;
       const existing = saved.find(doc => doc.exists)?.data();
+      const savedIndexes = new Set(roster.flatMap((_,index)=>saved[index].exists?[index]:[]));
+      const blockedStatuses = new Set(["submitted","sending","unknown"]);
+      const messageStatuses = saved.map(doc=>doc.data()?.message?.status);
       grid.innerHTML = '<form class="sc-form assessment-roster">'+
         label("সবার পূর্ণমান","Maximum score",'<input type="number" name="total" min="0.01" step="any" value="'+h(existing?.total ?? "")+'" required>')+
-        '<div class="sc-scroll"><table class="sc-table"><thead><tr><th>'+tr("শিক্ষার্থী","Student")+'</th><th>'+tr("প্রাপ্ত নম্বর","Score")+'</th><th>'+tr("রেকর্ড","Record")+'</th></tr></thead><tbody>'+
-        roster.map((student,index)=>'<tr><td>'+h(student.name)+' · '+h(student.roll)+'</td><td><input type="number" min="0" step="any" aria-label="'+h(student.name)+'" name="score-'+index+'" value="'+h(saved[index].data()?.score ?? "")+'"></td><td><button type="button" data-sheet="'+index+'">'+tr("শিট দেখুন","View sheet")+'</button></td></tr>').join("")+
-        '</tbody></table></div><button>'+tr("নম্বর সংরক্ষণ করুন","Save scores")+'</button></form>';
+        '<div class="sc-scroll"><table class="sc-table"><thead><tr><th>'+tr("শিক্ষার্থী","Student")+'</th><th>'+tr("প্রাপ্ত নম্বর","Score")+'</th><th>'+tr("রেকর্ড","Record")+'</th><th>SMS</th></tr></thead><tbody>'+
+        roster.map((student,index)=>'<tr><td>'+h(student.name)+' · '+h(student.roll)+'</td><td><input type="number" min="0" step="any" aria-label="'+h(student.name)+'" name="score-'+index+'" value="'+h(saved[index].data()?.score ?? "")+'"></td><td><button type="button" data-sheet="'+index+'">'+tr("শিট দেখুন","View sheet")+'</button></td><td><button type="button" data-sms-score="'+index+'" disabled>'+tr("SMS পাঠান","Send SMS")+'</button><span data-sms-result="'+index+'" role="status"></span></td></tr>' ).join("")+
+        '</tbody></table></div><button>'+tr("নম্বর সংরক্ষণ করুন","Save scores")+'</button><button type="button" data-sms-batch disabled>'+tr("সেভ করা নম্বরের SMS পাঠান","Send saved scores by SMS")+'</button></form>';
       statusText(status,"খালি ঘরগুলো অপরিবর্তিত থাকবে।","Blank scores keep existing records.");
+      const smsButtons = [...grid.querySelectorAll("[data-sms-score]")];
+      const smsResults = [...grid.querySelectorAll("[data-sms-result]")];
+      const bulk = grid.querySelector("[data-sms-batch]");
+      const scoreForm = grid.querySelector("form");
+      const saveButton = scoreForm.querySelector('button:not([type="button"])');
+      let sending = false;
+      let saving = false;
+
+      function eligible(index) {
+        return savedIndexes.has(index) && !blockedStatuses.has(messageStatuses[index]);
+      }
+      function refreshSMSButtons() {
+        smsButtons.forEach((button,index)=>button.disabled=sending||saving||!eligible(index));
+        bulk.disabled=sending||saving||!smsButtons.some((_,index)=>eligible(index));
+        saveButton.disabled=sending||saving;
+      }
+      messageStatuses.forEach((value,index)=>{
+        if (value) smsResults[index].textContent=describeSMS(value);
+      });
+      refreshSMSButtons();
+
+      async function sendSavedScores(indexes) {
+        sending=true;
+        refreshSMSButtons();
+        let submitted=0;
+        try {
+          for (let start=0;start<indexes.length;start+=4) {
+            if (current!==version||!grid.isConnected) break;
+            await Promise.all(indexes.slice(start,start+4).map(async index=>{
+              try {
+                const result=await sendSMS(roster[index].id,key);
+                messageStatuses[index]=result;
+                smsResults[index].textContent=describeSMS(result);
+                if (result==="submitted") submitted++;
+              } catch (error) { smsResults[index].textContent=error.message; }
+            }));
+          }
+          if (current===version&&grid.isConnected) statusText(status,
+            `BulkSMSBD গ্রহণ করেছে ${submitted}/${indexes.length}। বিস্তারিত শিক্ষার্থীর সারিতে দেখুন।`,
+            `BulkSMSBD accepted ${submitted}/${indexes.length}. See each row for details.`);
+        } finally {
+          sending=false;
+          refreshSMSButtons();
+        }
+      }
+      smsButtons.forEach((button,index)=>button.onclick=()=>sendSavedScores([index]));
+      bulk.onclick=()=>sendSavedScores(smsButtons.flatMap((_,index)=>eligible(index)?[index]:[]));
       grid.querySelectorAll("[data-sheet]").forEach(button => {
         button.onclick = async () => {
           const person = roster[Number(button.dataset.sheet)];
@@ -65,12 +115,13 @@ export function mountAssessmentAdmin(root, db, students) {
       });
       grid.querySelector("form").onsubmit = async submit => {
         submit.preventDefault();
+        if (sending || saving) return;
         const target = submit.currentTarget;
         const inputs = new FormData(target);
         const total = Number(inputs.get("total"));
         const scores = refs.flatMap((ref,index) => {
           const value = inputs.get("score-"+index);
-          return value === "" ? [] : [{ref, score:Number(value)}];
+          return value === "" ? [] : [{ref, index, score:Number(value)}];
         });
         if (!Number.isFinite(total) || total <= 0 || scores.some(({score})=>!Number.isFinite(score)||score<0||score>total)) {
           statusText(status,"প্রাপ্ত নম্বর ০ থেকে পূর্ণমানের মধ্যে দিন।","Scores must be between zero and the maximum.");
@@ -80,17 +131,18 @@ export function mountAssessmentAdmin(root, db, students) {
           statusText(status,"একবারে ১ থেকে ৫০০ শিক্ষার্থীর নম্বর দিন।","Enter scores for 1–500 students at a time.");
           return;
         }
-        const button = target.querySelector('button:not([type="button"])');
-        button.disabled = true;
+        saving=true;
+        refreshSMSButtons();
         try {
           const write = db.batch();
-          for (const {ref,score} of scores) write.set(ref,{kind:"assessment",chapter:details.chapter,date:details.date,topic:details.topic,score,total});
+          for (const {ref,score} of scores) write.set(ref,{kind:"assessment",chapter:details.chapter,date:details.date,topic:details.topic,score,total},{merge:true});
           await write.commit();
+          scores.forEach(({index})=>savedIndexes.add(index));
           if (current !== version || !root.isConnected) return;
           preview.replaceChildren();
           statusText(status,`${scores.length} জনের রেকর্ড সেভ হয়েছে।`,`${scores.length} student records saved.`);
         } catch { statusText(status,"নম্বর সংরক্ষণ হয়নি।","Could not save scores."); }
-        finally { button.disabled = false; }
+        finally { saving=false; refreshSMSButtons(); }
       };
     } catch { if (current === version) statusText(status,"নম্বর লোড হয়নি।","Could not load scores."); }
   };
