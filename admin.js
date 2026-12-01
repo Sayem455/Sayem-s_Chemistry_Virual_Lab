@@ -108,7 +108,7 @@ function renderEntries() {
   const box=$("entries");
   if (!box) return;
   if(tab==="applications") {
-    box.innerHTML=table([["name","Name"],["phone","Phone"],["batch","Batch"],["createdAt","Submitted"]],listed);
+    box.innerHTML=table([["name","Name"],["phone","Phone"],["college",tr("কলেজ","College")],["batch","Batch"],["createdAt","Submitted"]],listed);
   } else if (["notices","quizzes","resources"].includes(tab)) {
     box.innerHTML=table([["title",tr("শিরোনাম","Title")]],listed,r=>'<button data-edit="'+h(r.id)+'">'+tr("সম্পাদনা","Edit")+'</button>');
   } else if (["student","attendance","marks","fees"].includes(tab) && student) {

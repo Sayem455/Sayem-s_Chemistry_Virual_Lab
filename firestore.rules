@@ -35,8 +35,10 @@ service cloud.firestore {
       allow write: if admin();
     }
     match /applications/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['name','phone','batch','createdAt'])
+      allow create: if request.resource.data.keys().hasOnly(['name','phone','college','batch','createdAt'])
         && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+        && (!('college' in request.resource.data) || (request.resource.data.college is string
+          && request.resource.data.college.size() > 0 && request.resource.data.college.size() <= 150))
         && request.resource.data.batch is string && request.resource.data.batch.size() > 0 && request.resource.data.batch.size() <= 100
         && request.resource.data.phone is string && request.resource.data.phone.matches('^[+]?[0-9]{10,15}$')
         && request.resource.data.createdAt is string && request.resource.data.createdAt.size() <= 30;
