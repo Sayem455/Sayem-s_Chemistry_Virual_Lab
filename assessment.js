@@ -56,7 +56,7 @@ export function monthlyTopicRanks(roster, recordsByStudent, selectedId, month) {
 export function printAssessment(profile, records) {
   const page = window.open("", "_blank", "width=850,height=900");
   if (!page) return false;
-  const css = new URL("portal.css", location.href).href;
+  const css = new URL("portal.css?v=layout-2", location.href).href;
   page.document.open();
   page.document.write('<!doctype html><html lang="'+document.documentElement.lang+'"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Student Assessment Record</title><link rel="stylesheet" href="'+h(css)+'"><body class="assessment-print"><button id="print-sheet" type="button">'+h(tr("প্রিন্ট / PDF","Print / PDF"))+'</button>'+assessmentSheet(profile, records)+'</body></html>');
   page.document.close();
