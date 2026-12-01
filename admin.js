@@ -184,7 +184,14 @@ async function save(event) {
       students=rows(await db.collection("students").get());
       student=uid; render();
     } else if(mode==="teacher") {
-      await db.doc("settings/teacher").set(data);
+      const teacherRef = db.doc("settings/teacher");
+      await db.runTransaction(async transaction => {
+        const current = (await transaction.get(teacherRef)).data() || {};
+        const photoUpdatedAt = data.photo !== (current.photo || "")
+          ? new Date().toISOString()
+          : current.photoUpdatedAt || "";
+        transaction.set(teacherRef, {...data, photoUpdatedAt});
+      });
     } else if(["attendance","marks","fees"].includes(mode)) {
       data.kind=mode;
       if(mode==="marks") {
