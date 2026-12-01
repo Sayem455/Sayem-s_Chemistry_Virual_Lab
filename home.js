@@ -1,9 +1,26 @@
+import { chapterName } from "./assessment.js";
 import {$, connect, escapeHTML as h, rows, safeURL, setupMessage, tr} from "./shared.js";
 const form = $("admission-form");
 let notices = [];
 let teacher = {};
 const defaultDegree = $("teacher-degree").textContent;
+function renderSpotlight() {
+  const section = $("student-of-the-month");
+  const feature = teacher.spotlight;
+  section.hidden = !feature || !Array.isArray(feature.topics) || !feature.topics.length;
+  if (section.hidden) {
+    $("spotlight-content").replaceChildren();
+    return;
+  }
+  const rows = feature.topics.map(topic => '<tr><th scope="row">'+h(topic.topic)+'<small>'+h(chapterName(topic.chapter))+
+    '</small></th><td>'+h(topic.score)+' / '+h(topic.total)+'</td><td>'+h(topic.rank)+' / '+h(topic.participants)+'</td></tr>').join("");
+  $("spotlight-content").innerHTML = '<p class="spotlight-month">'+h(feature.month)+'</p><h3>'+h(feature.name)+'</h3><p class="spotlight-college">'+h(feature.college)+
+    '</p><p>'+h(feature.intro)+'</p><div class="spotlight-table"><table><thead><tr><th>'+tr("টপিক","Topic")+'</th><th>'+tr("নম্বর","Score")+
+    '</th><th>'+tr("ব্যাচে অবস্থান","Batch rank")+'</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+
 function render() {
+  renderSpotlight();
   $("public-notices").innerHTML = notices.length ? notices.map(item => '<p><strong>'+h(tr(item.title, item.titleEn || item.title))+'</strong> · '+h(item.date)+'<br>'+h(tr(item.body, item.bodyEn || item.body))+'</p>').join("") : '<p>'+tr("এখনো কোনো নোটিশ প্রকাশিত হয়নি।","No notices have been published.")+'</p>';
   $("teacher-bio").textContent = tr(teacher.bio || "HSC রসায়ন শিক্ষক · Sayem’s Chemistry",teacher.bioEn || "HSC Chemistry teacher · Sayem’s Chemistry");
   $("teacher-degree").textContent = tr(teacher.degree,teacher.degreeEn || teacher.degree) || defaultDegree;

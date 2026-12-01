@@ -5,7 +5,7 @@ const publicFiles = [
   "index.html", "admin.html", "portal.html", "experiments.html", "lab.html", "molecular-explorer.html",
   "style.css", "portal.css", "lab.css", "script.js", "home.js", "admin.js", "portal.js",
   "experiments.js", "lab.js", "activities.js", "content.js", "qualitative-slides.js",
-  "shared.js", "firebase-config.js", "sayems-chemistry-logo.png", "teacher-sayem.jpg",
+  "shared.js", "assessment.js", "assessment-admin.js", "firebase-config.js", "sayems-chemistry-logo.png", "teacher-sayem.jpg",
 ];
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist");

@@ -1,3 +1,5 @@
+import { assessmentSheet, printAssessment } from "./assessment.js";
+import { mountAssessmentAdmin, mountSpotlightAdmin } from "./assessment-admin.js";
 import {$, bindAuth, connect, escapeHTML as h, lang, languageButton, rows, setupMessage, tr} from "./shared.js";
 import {chapters,types} from "./content.js";
 import {firebaseConfig} from "./firebase-config.js";
@@ -14,6 +16,7 @@ let listed = [];
 let listVersion = 0;
 let authVersion = 0;
 const sections = {
+  assessment:["অ্যাসেসমেন্ট","Assessments"], spotlight:["মাসের সেরা","Student of the Month"],
   student:["শিক্ষার্থী","Students"], attendance:["হাজিরা","Attendance"], marks:["নম্বর","Marks"],
   fees:["বেতন","Fees"], notices:["রুটিন ও নোটিশ","Schedule and notices"], resources:["কনটেন্ট","Resources"],
   quizzes:["MCQ","MCQs"], teacher:["শিক্ষক পরিচিতি","Teacher profile"], applications:["ভর্তির আবেদন","Applications"]
@@ -45,6 +48,7 @@ function fields() {
       const record = students.find(s=>s.id===student) || {};
       return field("uid","Firebase Auth UID","text",true,record.id,'pattern="[A-Za-z0-9_-]{1,128}"')+
         field("name",tr("নাম","Name"),"text",true,record.name)+field("batch",tr("ব্যাচ","Batch"),"text",true,record.batch)+field("roll",tr("রোল","Roll"),"text",true,record.roll)+
+        field("college",tr("কলেজ","College"),"text",false,record.college)+field("address",tr("ঠিকানা","Address"),"text",false,record.address)+
         field("guardian",tr("অভিভাবকের ফোন (+880...)","Guardian phone (+880...)"),"tel",true,record.guardian,'pattern="\\+[1-9][0-9]{9,14}"');
     }
     case "attendance": return studentField()+dayField()+stateField();
@@ -75,7 +79,7 @@ function render() {
     '<article class="sc-card"><h2>'+tr(...sections[tab])+'</h2>'+
     (["student","attendance","marks","fees"].includes(tab)?'<div class="sc-form">'+select("filter",tr("ব্যাচ ফিল্টার","Batch filter"),[["",tr("সব ব্যাচ","All batches")],...batches.map(b=>[b,b])],batch)+'</div><br>':'')+
     (tab==="student"?table([["name",tr("নাম","Name")],["batch",tr("ব্যাচ","Batch")],["roll",tr("রোল","Roll")]],shown,s=>'<button data-profile="'+h(s.id)+'">'+tr("প্রোফাইল","Profile")+'</button>'):"")+
-    (tab==="applications" ? "" : '<form class="sc-form" id="editor"><input type="hidden" name="editId">'+fields()+'<div class="sc-actions"><button>'+tr("সংরক্ষণ","Save")+'</button><button type="reset" aria-pressed="false">'+tr("ফরম খালি করো","Reset form")+'</button></div></form>')+
+    (["applications","assessment","spotlight"].includes(tab) ? "" : '<form class="sc-form" id="editor"><input type="hidden" name="editId">'+fields()+'<div class="sc-actions"><button>'+tr("সংরক্ষণ","Save")+'</button><button type="reset" aria-pressed="false">'+tr("ফরম খালি করো","Reset form")+'</button></div></form>')+
     '<p id="editor-status" role="status"></p><div id="entries"></div></article>';
   $("private").querySelectorAll("[data-tab]").forEach(button=>button.onclick=async()=>{
     tab=button.dataset.tab; listed=[]; entries=[]; render(); await refreshList();
@@ -102,11 +106,13 @@ function render() {
       render();
     };
   }
-  renderEntries();
+  if (tab==="assessment") mountAssessmentAdmin($("entries"), db, students);
+  else if (tab==="spotlight") mountSpotlightAdmin($("entries"), db, students);
+  else renderEntries();
 }
 function renderEntries() {
   const box=$("entries");
-  if (!box) return;
+  if (!box || ["assessment","spotlight"].includes(tab)) return;
   if(tab==="applications") {
     box.innerHTML=table([["name","Name"],["phone","Phone"],["college",tr("কলেজ","College")],["batch","Batch"],["createdAt","Submitted"]],listed);
   } else if (["notices","quizzes","resources"].includes(tab)) {
@@ -114,13 +120,23 @@ function renderEntries() {
   } else if (["student","attendance","marks","fees"].includes(tab) && student) {
     const attendance=entries.filter(r=>r.kind==="attendance");
     const rate=attendance.length ? Math.round(100*attendance.filter(r=>r.state==="present").length/attendance.length)+"%" : "—";
-    const records = tab==="student" ? entries : entries.filter(r=>r.kind===tab);
+    const records = tab==="student" ? entries.filter(r=>r.kind!=="assessment") : entries.filter(r=>r.kind===tab);
     box.innerHTML='<h3>'+tr("শিক্ষার্থীর রেকর্ড","Student records")+'</h3><p>'+tr("উপস্থিতির হার ","Attendance ")+rate+'</p>'+
       table([["date",tr("তারিখ","Date")],["kind",tr("ধরন","Type")],["title",tr("বিবরণ","Details")],["summary",tr("অবস্থা / নম্বর / টাকা","Status / marks / fees")],["sms",tr("মেসেজ","SMS")],["correction",tr("হাজিরা সংশোধন","Attendance corrections")]],
       records.map(r=>({...r,summary:r.kind==="marks"?r.score+"/"+r.total:r.kind==="fees"?"৳"+r.amount+" · "+r.state:r.state,sms:r.message ? [r.message.status,r.message.updatedAt].filter(Boolean).join(" · ") : "—",correction:(r.corrections||[]).map(change=>change.from+" → "+change.to+" · "+change.at).join(" / ")})),r=>
       (tab==="student"?"":'<button data-edit="'+h(r.id)+'">'+tr("সম্পাদনা","Edit")+'</button>')+
       (r.kind==="attendance"&&r.state==="absent"?'<button data-sms="'+h(r.id)+'">SMS</button>':''));
   } else box.replaceChildren();
+  if (tab==="student" && student) {
+    const profile = students.find(record=>record.id===student);
+    if (profile) {
+      box.insertAdjacentHTML("beforeend", assessmentSheet(profile,entries)+
+        '<p class="assessment-actions"><button id="admin-print-assessment" type="button">'+tr("প্রিন্ট / PDF","Print / PDF")+'</button></p>');
+      $("admin-print-assessment").onclick = () => {
+        if (!printAssessment(profile,entries)) $("editor-status").textContent = tr("পপআপের অনুমতি দিন।","Allow pop-ups to open the print sheet.");
+      };
+    }
+  }
   box.querySelectorAll("[data-edit]").forEach(button=>button.onclick=()=>{
     const record=[...listed,...entries].find(r=>r.id===button.dataset.edit);
     const form=$("editor");
@@ -200,7 +216,7 @@ async function save(event) {
         const photoUpdatedAt = data.photo !== (current.photo || "")
           ? new Date().toISOString()
           : current.photoUpdatedAt || "";
-        transaction.set(teacherRef, {...data, photoUpdatedAt});
+        transaction.set(teacherRef, {...data, photoUpdatedAt}, {merge:true});
       });
     } else if(["attendance","marks","fees"].includes(mode)) {
       data.kind=mode;
