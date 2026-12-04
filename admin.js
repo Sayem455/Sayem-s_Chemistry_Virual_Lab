@@ -183,7 +183,15 @@ async function requestGuardianSMS(uid,id) {
   const token=await auth.currentUser.getIdToken();
   const response=await fetch("/api/attendance-sms",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({uid,id})});
   const result=await response.json().catch(()=>({}));
-  if(!response.ok) throw new Error(result.error || "SMS service could not be reached.");
+  if (!response.ok) {
+    const messages = {
+      "SMS provider setup is required.": tr("SMS চালু করতে Vercel-এ BulkSMSBD-এর সেটিংস পূরণ করুন।", "Configure BulkSMSBD in Vercel to enable SMS."),
+      "Use a Bangladeshi guardian mobile number in +880 format.": tr("অভিভাবকের মোবাইল নম্বর +880 দিয়ে লিখে সংরক্ষণ করুন।", "Save the guardian’s mobile number in +880 format."),
+      "The assessment does not have a valid saved score.": tr("আগে অ্যাসেসমেন্টের সঠিক নম্বর সংরক্ষণ করুন।", "Save a valid assessment score first."),
+      "The record is no longer marked absent.": tr("এই রেকর্ডে শিক্ষার্থী এখন অনুপস্থিত হিসেবে চিহ্নিত নেই।", "This student is no longer marked absent in this record.")
+    };
+    throw new Error(messages[result.error] || result.error || tr("SMS সেবায় সংযোগ পাওয়া যায়নি।", "SMS service could not be reached."));
+  }
   return result.status;
 }
 
