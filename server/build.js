@@ -1,4 +1,4 @@
-import { copyFile, mkdir, rm } from "node:fs/promises";
+import { cp, copyFile, mkdir, rm } from "node:fs/promises";
 
 // Publish only browser entry points. Study files are bundled with the authorized API.
 const publicFiles = [
@@ -10,3 +10,4 @@ const publicFiles = [
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist");
 await Promise.all(publicFiles.map(file => copyFile(file, "dist/" + file)));
+await cp("lab-videos", "dist/lab-videos", { recursive: true });
