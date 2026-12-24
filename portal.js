@@ -148,7 +148,7 @@ function renderChapter() {
   $("chapter-content").innerHTML = accessMessage() + review + '<p id="study-download-status" role="status"></p><div class="sc-grid">'+groups+'</div><section id="practice" class="sc-card sc-quiz"><h2>'+tr("MCQ প্র্যাকটিস","MCQ practice")+'</h2>'+
     (questions.length ? '<form id="quiz">'+questions.map((q,i)=>'<fieldset><legend>'+ (i+1)+'. '+h(tr(q.title,q.titleEn||q.title))+'</legend>'+
     tr(q.options,q.optionsEn?.length===q.options.length?q.optionsEn:q.options).map((option,j)=>'<label><input required type="radio" name="q'+i+'" value="'+j+'"> '+h(option)+'</label>').join("")+
-    '<p id="feedback-'+i+'"></p></fieldset>').join("")+'<button>'+tr("উত্তর মিলিয়ে দেখো","Check answers")+'</button> <button type="reset" aria-pressed="false">'+tr("আবার শুরু করো","Try again")+'</button><p id="quiz-result" class="sc-result" role="status"></p></form>' : '<p>'+tr("এই অধ্যায়ের প্রশ্ন প্রকাশের অপেক্ষায়।","Questions for this chapter are pending publication.")+'</p>')+'</section>';
+    '<p id="feedback-'+i+'"></p></fieldset>').join("")+'<button>'+tr("উত্তর মিলিয়ে দেখো","Check answers")+'</button> <button type="reset" class="sc-reset">'+tr("আবার শুরু করো","Try again")+'</button><p id="quiz-result" class="sc-result" role="status"></p></form>' : '<p>'+tr("এই অধ্যায়ের প্রশ্ন প্রকাশের অপেক্ষায়।","Questions for this chapter are pending publication.")+'</p>')+'</section>';
   if ($("retry-access")) $("retry-access").onclick = refreshAccess;
   $("chapter-content").querySelectorAll("[data-study-file]").forEach(button => button.onclick = downloadStudyFile);
   const quiz = $("quiz");

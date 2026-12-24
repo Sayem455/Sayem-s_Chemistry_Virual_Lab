@@ -37,13 +37,13 @@ function updateVideos() {
       else card.querySelector('video').pause();
     }
     group.hidden = !visible;
-    if (search && visible) group.open = true;
+    if (search) group.open = visible > 0;
   }
   $('#video-count').textContent = language === 'bn' ? `${count}টি ভিডিও` : `${count} video${count===1?'':'s'}`;
 }
 $('#video-search').addEventListener('input', updateVideos);
 $('#video-paper').addEventListener('change', updateVideos);
-$('#video-clear').addEventListener('click', () => { $('#video-search').value=''; $('#video-paper').value='all'; updateVideos(); });
+$('#video-clear').addEventListener('click', () => { $('#video-search').value=''; $('#video-paper').value='all'; chapters.forEach(group=>group.open=false); updateVideos(); });
 for (const video of videos) {
   video.addEventListener('play', () => videos.filter(other=>other!==video).forEach(other=>other.pause()));
   video.addEventListener('error', () => {

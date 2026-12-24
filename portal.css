@@ -108,3 +108,5 @@ body.sc-page{margin:0;background:var(--sc-bg);color:var(--sc-ink);font-family:In
 
 /* Explicitly honor the HTML hidden attribute even on controls with author-defined display. */
 .sc-page [hidden] { display: none !important; }
+
+.sc-page button.sc-reset {background:white;color:var(--sc-blue)}
