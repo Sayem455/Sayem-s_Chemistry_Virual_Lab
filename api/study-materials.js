@@ -9,27 +9,19 @@ import { getStorage } from "firebase-admin/storage";
 import { firebaseConfig } from "../firebase-config.js";
 import { overdueFees } from "../server/server/fees.js";
 
-const fileTypes = {
-  ".pdf": "application/pdf",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  ".mp4": "video/mp4",
-};
-const bundledAsset = /^(?:qualitative-slides\/)?[\w-]+\.(?:png|pdf|pptx|mp4)$/i;
+import { BUNDLED_ASSET as bundledAsset, FILE_TYPES as fileTypes, belongsToBatch, privateAssetName, protectedResource } from "../server/server/access.js";
 const resourceId = /^[\w-]{1,150}$/;
 const documents = snapshot => snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
 
 function firebaseApp() {
-  const existing = getApps()[0];
+  const existing = getApps().find(app => app.name === "study-materials");
   if (existing) return existing;
   const credential = JSON.parse(process.env.FIREBASE_ADMIN_SERVICE_ACCOUNT || "{}");
   if (credential.project_id !== firebaseConfig.projectId) throw new Error("Firebase project mismatch");
   return initializeApp({
     credential: cert(credential),
     storageBucket: firebaseConfig.storageBucket,
-  });
+  }, "study-materials");
 }
 
 async function sendFile(res, filename, stream) {
@@ -38,7 +30,12 @@ async function sendFile(res, filename, stream) {
   await pipeline(stream, res);
 }
 
-export default async function handler(req, res) {
+export function createStudyMaterialsHandler(deps = {}) {
+  const appFor = deps.appFor || firebaseApp;
+  const authFor = deps.authFor || getAuth;
+  const dbFor = deps.dbFor || getFirestore;
+  const storageFor = deps.storageFor || getStorage;
+  return async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
   if (req.method !== "GET") {
@@ -48,28 +45,28 @@ export default async function handler(req, res) {
   const token = /^Bearer (\S+)$/.exec(req.headers.authorization || "")?.[1];
   if (!token) return res.status(401).json({ error: "sign-in" });
 
-  const { asset, resource } = req.query;
+  const { asset, resource } = req.query || {};
   if ((asset !== undefined && (typeof asset !== "string" || !bundledAsset.test(asset))) ||
       (resource !== undefined && (typeof resource !== "string" || !resourceId.test(resource))) ||
       (asset && resource)) return res.status(400).json({ error: "file" });
 
   try {
-    const app = firebaseApp();
-    const identity = await getAuth(app).verifyIdToken(token, true).catch(error => {
+    const app = appFor();
+    const identity = await authFor(app).verifyIdToken(token, true).catch(error => {
       if (["auth/argument-error", "auth/invalid-id-token", "auth/id-token-expired",
         "auth/id-token-revoked", "auth/user-disabled", "auth/user-not-found"].includes(error.code)) return null;
       throw error;
     });
     if (!identity) return res.status(401).json({ error: "sign-in" });
 
-    const db = getFirestore(app);
+    const db = dbFor(app);
     const student = db.collection("students").doc(identity.uid);
     const profile = (await student.get()).data();
     if (!profile) return res.status(403).json({ error: "student" });
-    const forStudent = data => data && data.public !== true && (!data.batch || data.batch === profile.batch);
+    const forStudent = data => data?.public !== true && belongsToBatch(data, profile);
 
     const feeRecords = documents(await student.collection("records").where("kind", "==", "fees").get());
-    const overdue = overdueFees(feeRecords);
+    const overdue = overdueFees(feeRecords, deps.today?.());
     if (overdue.length) return res.status(403).json({ error: "overdue", overdue });
 
     if (asset) {
@@ -85,14 +82,10 @@ export default async function handler(req, res) {
 
     if (resource) {
       const data = (await db.collection("resources").doc(resource).get()).data();
-      const prefix = "gs://" + firebaseConfig.storageBucket + "/private-materials/";
-      if (!forStudent(data) || typeof data.url !== "string" || !data.url.startsWith(prefix))
-        return res.status(404).json({ error: "file" });
-      const name = data.url.slice(prefix.length);
+      if (!protectedResource(data, profile, firebaseConfig.storageBucket)) return res.status(404).json({ error: "file" });
+      const name = privateAssetName(data.url, firebaseConfig.storageBucket);
       const filename = name.split("/").at(-1);
-      if (!/^[\w./-]+$/.test(name) || name.split("/").some(part => !part || part === ".." || part === ".") ||
-          !fileTypes[extname(filename).toLowerCase()]) return res.status(404).json({ error: "file" });
-      const file = getStorage(app).bucket().file("private-materials/" + name);
+      const file = storageFor(app).bucket().file("private-materials/" + name);
       await file.getMetadata();
       await sendFile(res, filename, file.createReadStream());
       return;
@@ -103,11 +96,9 @@ export default async function handler(req, res) {
       db.collection("quizzes").get(),
     ]);
     return res.json({
-      resources: documents(resources).filter(forStudent).map(doc =>
-        typeof doc.url === "string" && doc.url.startsWith("gs://")
-          ? { ...doc, url: "", privateFile: true }
-          : doc
-      ),
+      resources: documents(resources)
+        .filter(doc => protectedResource(doc, profile, firebaseConfig.storageBucket))
+        .map(({ id, chapter, type, title, titleEn }) => ({ id, chapter, type, title, titleEn, privateFile: true })),
       quizzes: documents(quizzes).filter(forStudent),
     });
   } catch (error) {
@@ -119,4 +110,7 @@ export default async function handler(req, res) {
     console.error("Study materials request failed", error.code || error.name);
     return res.status(503).json({ error: "unavailable" });
   }
+  };
 }
+
+export default createStudyMaterialsHandler();

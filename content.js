@@ -21,13 +21,15 @@ export const types = {
   model:["মডেল","Models"]
 };
 export const starter = [
+  ...chapters.map(([id,bn,en])=>[id,"video",bn+" · ল্যাব ভিডিও",en+" · lab videos","lab.html#videos-"+id]),
   ...activities.map(a=>[a.chapter,"experiment",a.name,a.nameEn,"experiments.html#activity-"+a.chapter]),
   ["1-2","video","শিখার বর্ণ · ভিডিও","Flame colours · video","materials/Sayems_Chemistry_Flame_Colours.mp4"],
   ["1-2","slides","গুণগত রসায়ন · ক্লাস স্লাইড টেমপ্লেট","Qualitative chemistry · class slide template","materials/Sayems_Chemistry_Qualitative_Chemistry_Template.pptx"],
   ["1-2","experiment","শিখা পরীক্ষা","Flame test","experiments.html#flame"],
   ["1-2","pdf","শিখা পরীক্ষার নোট","Flame test notes","materials/flame-test-notes.pdf"],
   ["1-2","bank","গুণগত রসায়ন · অনুশীলন প্রশ্ন","Qualitative chemistry · practice questions","materials/qualitative-practice.pdf"],
-  ["1-3","model","পর্যায় সারণি","Periodic table","lab.html#periodic"],
+  ["1-3","model","পূর্ণ পর্যায় সারণি","Full periodic table","molecular-explorer.html#periodic"],
+  ["1-3","model","2D ও 3D অণুর গঠন","2D and 3D molecular explorer","molecular-explorer.html"],
   ["1-3","model","পানির অণু · 2D ও 3D","Water molecule · 2D and 3D","experiments.html#water"],
   ["2-3","experiment","এসিড–ক্ষার টাইট্রেশন","Acid–base titration","lab.html#titration"],
   ["2-4","experiment","তড়িৎ বিশ্লেষণ","Electrolysis","lab.html#electrolysis"]
@@ -50,6 +52,31 @@ export const starterQuiz = [
 ].map(([title,titleEn,options,optionsEn,answer,explanation,explanationEn])=>({chapter:"1-2",title,titleEn,options,optionsEn,answer,explanation,explanationEn,public:true}));
 
 starterQuiz.push(...activities);
+
+// Original HSC-level bilingual practice questions; intentionally independent of protected files.
+const extraPractice = [
+  ["1-1","ল্যাবের কোনো পাত্রের লেবেল অস্পষ্ট হলে কী করা উচিত?","What should you do if the label on a lab container is unclear?",["অনুমান করা","শিক্ষককে জানানো","নিজে পরীক্ষা করা"],["Guess","Tell the teacher","Test it yourself"],1,"অজানা পদার্থ ব্যবহার না করে শিক্ষকের সাহায্য নিতে হয়।","Do not use an unidentified substance; ask your teacher."],
+  ["1-1","সুরক্ষা চশমার প্রধান কাজ কী?","What is the main purpose of safety goggles?",["চোখের সুরক্ষা","তাপমাত্রা মাপা","আয়তন মাপা"],["Protect eyes","Measure temperature","Measure volume"],0,"সুরক্ষা চশমা চোখকে ছিটকে আসা পদার্থ থেকে রক্ষা করতে সাহায্য করে।","Goggles help protect the eyes from splashes."],
+  ["1-2","প্রধান কোয়ান্টাম সংখ্যা n = 3 হলে কয়টি উপস্তর সম্ভব?","How many subshells are possible for n = 3?",["2","3","6"],["2","3","6"],1,"l = 0, 1, 2; অর্থাৎ 3s, 3p ও 3d।","l = 0, 1, 2: the 3s, 3p and 3d subshells."],
+  ["1-2","একটি অরবিটালে সর্বোচ্চ কয়টি ইলেকট্রন থাকে?","What is the maximum number of electrons in one orbital?",["1","2","6"],["1","2","6"],1,"পাউলির বর্জন নীতি অনুযায়ী বিপরীত স্পিনের দুটি ইলেকট্রন থাকতে পারে।","The Pauli exclusion principle permits two electrons with opposite spins."],
+  ["1-3","CO₂ অণুর বন্ধন কোণ কত?","What is the bond angle in CO₂?",["104.5°","120°","180°"],["104.5°","120°","180°"],2,"কেন্দ্রীয় কার্বনের দুটি ইলেকট্রন অঞ্চল থাকায় অণু সরলরৈখিক।","Two electron domains at carbon give a linear molecule."],
+  ["1-3","একই পর্যায়ে বাম থেকে ডানে পরমাণুর ব্যাসার্ধ সাধারণত কী হয়?","Across a period, how does atomic radius generally change?",["কমে","বাড়ে","অপরিবর্তিত"],["Decreases","Increases","Unchanged"],0,"কার্যকর নিউক্লীয় আধান বৃদ্ধির ফলে ব্যাসার্ধ সাধারণত কমে।","Increasing effective nuclear charge generally reduces the radius."],
+  ["1-4","25°C তাপমাত্রায় বিশুদ্ধ পানির pH কত?","What is the pH of pure water at 25°C?",["0","7","14"],["0","7","14"],1,"এই তাপমাত্রায় [H⁺] = 10⁻⁷ mol L⁻¹।","At this temperature, [H⁺] = 10⁻⁷ mol L⁻¹."],
+  ["1-4","উষ্মাক্ষেপী বিক্রিয়ার ΔH-এর চিহ্ন কী?","What is the sign of ΔH for an exothermic reaction?",["ধনাত্মক","ঋণাত্মক","সবসময় শূন্য"],["Positive","Negative","Always zero"],1,"সিস্টেম তাপ বর্জন করলে এনথালপি কমে।","The system loses heat and its enthalpy decreases."],
+  ["1-5","অ্যান্টিঅক্সিডেন্টের প্রধান ভূমিকা কী?","What is the main role of an antioxidant?",["জারণ ধীর করা","ঘনত্ব বাড়ানো","pH সবসময় 7 করা"],["Slow oxidation","Increase density","Always set pH to 7"],0,"অ্যান্টিঅক্সিডেন্ট জারণের হার কমাতে সাহায্য করে।","Antioxidants help slow oxidation."],
+  ["1-5","দুধ কোন ধরনের বিচ্ছুরিত ব্যবস্থা?","What kind of dispersed system is milk?",["বিশুদ্ধ মৌল","ইমালশন","গ্যাসীয় দ্রবণ"],["Pure element","Emulsion","Gaseous solution"],1,"দুধে অন্যান্য উপাদানের সঙ্গে পানিতে চর্বির ক্ষুদ্র কণা বিচ্ছুরিত থাকে।","Milk contains fat droplets dispersed in water, among other components."],
+  ["2-1","ডাল্টনের সূত্রে গ্যাস মিশ্রণের মোট চাপ কী?","According to Dalton's law, what is total pressure?",["আংশিক চাপগুলোর যোগফল","আংশিক চাপগুলোর গুণফল","সর্বনিম্ন আংশিক চাপ"],["Sum of partial pressures","Product of partial pressures","Lowest partial pressure"],0,"আদর্শ গ্যাসের মিশ্রণে P = ΣPᵢ।","For an ideal gas mixture, P = ΣPᵢ."],
+  ["2-1","CO₂ প্রধানত কোন প্রাকৃতিক প্রভাবের সঙ্গে সম্পর্কিত?","CO₂ is most directly associated with which natural effect?",["গ্রিনহাউস প্রভাব","চৌম্বকত্ব","আলোক তড়িৎ প্রভাব"],["Greenhouse effect","Magnetism","Photoelectric effect"],0,"CO₂ অবলোহিত বিকিরণ শোষণ করতে পারে।","CO₂ can absorb infrared radiation."],
+  ["2-2","ইথিনে কার্বনের হাইব্রিডাইজেশন কী?","What is the hybridization of carbon in ethene?",["sp","sp²","sp³"],["sp","sp²","sp³"],1,"প্রতিটি কার্বনে তিনটি σ বন্ধনের অঞ্চল ও একটি π বন্ধন থাকে।","Each carbon has three sigma bonding domains and a pi bond."],
+  ["2-2","অ্যালডিহাইডের কার্যকরী মূলক কোনটি?","Which is the aldehyde functional group?",["–OH","–CHO","–COOH"],["–OH","–CHO","–COOH"],1,"অ্যালডিহাইডে প্রান্তীয় কার্বনিল কার্বনের সঙ্গে H যুক্ত থাকে।","An aldehyde has a terminal carbonyl carbon bonded to H."],
+  ["2-3","2 mol পদার্থে কণার সংখ্যা কত?","How many particles are in 2 mol of a substance?",["Nₐ/2","Nₐ","2Nₐ"],["Nₐ/2","Nₐ","2Nₐ"],2,"কণার সংখ্যা = মোল সংখ্যা × অ্যাভোগাড্রো ধ্রুবক।","Particle count equals moles multiplied by Avogadro's constant."],
+  ["2-3","0.50 mol দ্রব 2 L দ্রবণে থাকলে মোলারিটি কত?","What is the molarity of 0.50 mol solute in 2 L of solution?",["0.25 M","1 M","4 M"],["0.25 M","1 M","4 M"],0,"মোলারিটি = 0.50/2 = 0.25 mol L⁻¹।","Molarity = 0.50/2 = 0.25 mol L⁻¹."],
+  ["2-4","জারণে কী ঘটে?","What happens during oxidation?",["ইলেকট্রন গ্রহণ","ইলেকট্রন ত্যাগ","নিউট্রন গ্রহণ"],["Gain electrons","Lose electrons","Gain neutrons"],1,"জারণ হলো ইলেকট্রন ত্যাগের প্রক্রিয়া।","Oxidation is electron loss."],
+  ["2-4","স্বতঃস্ফূর্ত গ্যালভানিক কোষের Ecell-এর চিহ্ন কী?","What is the sign of Ecell for a spontaneous galvanic cell?",["ধনাত্মক","ঋণাত্মক","সবসময় শূন্য"],["Positive","Negative","Always zero"],0,"ΔG = −nFEcell; স্বতঃস্ফূর্ত বিক্রিয়ায় ΔG < 0।","ΔG = −nFEcell; a spontaneous reaction has ΔG < 0."],
+  ["2-5","ভগ্নাংশ পাতনে পৃথকীকরণের ভিত্তি কী?","What property drives separation in fractional distillation?",["স্ফুটনাঙ্কের পার্থক্য","ভরের সমতা","শুধু বর্ণ"],["Differences in boiling points","Equal masses","Colour alone"],0,"বিভিন্ন উপাদানের উদ্বায়িতা ও স্ফুটনাঙ্ক আলাদা।","Components have different volatilities and boiling points."],
+  ["2-5","পলিমার কী দিয়ে গঠিত?","What is a polymer made from?",["পুনরাবৃত্ত মনোমার একক","শুধু ধাতব আয়ন","একটি নিউট্রন"],["Repeating monomer units","Only metal ions","One neutron"],0,"পলিমারে অনেক পুনরাবৃত্ত গাঠনিক একক যুক্ত থাকে।","Polymers contain many repeating structural units."]
+];
+starterQuiz.push(...extraPractice.map(([chapter,title,titleEn,options,optionsEn,answer,explanation,explanationEn])=>({chapter,title,titleEn,options,optionsEn,answer,explanation,explanationEn,public:true})));
 
 // Each entry contains a summary, a written question and an answer outline in both languages.
 export const chapterReview = {

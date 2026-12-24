@@ -60,7 +60,29 @@ export function bindAuth(auth, callback) {
       $("auth-status").textContent = tr("লগইন হয়নি। ইমেইল ও পাসওয়ার্ড যাচাই করো।","Sign-in failed. Check your email and password.");
     } finally { button.disabled = false; }
   };
-  $("logout").onclick = () => auth.signOut();
+  const reset = $("reset-password");
+  if (reset) reset.onclick = async () => {
+    const form = $("login");
+    const email = form.elements.email.value.trim();
+    if (!email || !form.elements.email.checkValidity()) {
+      $("auth-status").textContent = tr("আগে সঠিক ইমেইল লিখুন।", "Enter a valid email first.");
+      form.elements.email.focus();
+      return;
+    }
+    reset.disabled = true;
+    try {
+      await auth.sendPasswordResetEmail(email);
+      $("auth-status").textContent = tr("অ্যাকাউন্ট থাকলে ইমেইলে পাসওয়ার্ড রিসেটের নির্দেশনা যাবে।", "If the account exists, reset instructions will be sent to your email.");
+    } catch (error) {
+      $("auth-status").textContent = error.code === "auth/user-not-found"
+        ? tr("অ্যাকাউন্ট থাকলে ইমেইলে পাসওয়ার্ড রিসেটের নির্দেশনা যাবে।", "If the account exists, reset instructions will be sent to your email.")
+        : tr("রিসেট অনুরোধ পাঠানো যায়নি। পরে চেষ্টা করুন।", "Reset request could not be sent. Try again later.");
+    } finally { reset.disabled = false; }
+  };
+  $("logout").onclick = async () => {
+    try { await auth.signOut(); }
+    catch { $("auth-status").textContent = tr("লগআউট হয়নি। আবার চেষ্টা করুন।", "Could not sign out. Try again."); }
+  };
   auth.onAuthStateChanged(user => {
     $("login").hidden = !!user;
     $("logout").hidden = !user;

@@ -21,7 +21,7 @@ const sections = {
   fees:["বেতন","Fees"], notices:["রুটিন ও নোটিশ","Schedule and notices"], resources:["কনটেন্ট","Resources"],
   quizzes:["MCQ","MCQs"], teacher:["শিক্ষক পরিচিতি","Teacher profile"], applications:["ভর্তির আবেদন","Applications"]
 };
-const date = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const date = () => new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const field = (name,label,type="text",required=true,value="",extra="") =>
   '<label>'+label+'<input name="'+name+'" type="'+type+'" '+(required?"required ":"")+'value="'+h(value)+'" '+extra+'></label>';
 const select = (name,label,options,value="") =>
@@ -42,6 +42,12 @@ function table(columns, records, action) {
   return '<div class="sc-scroll"><table class="sc-table"><thead><tr>'+columns.map(([,label])=>'<th>'+label+'</th>').join("")+(action?'<th></th>':'')+'</tr></thead><tbody>'+
     records.map(r=>'<tr>'+columns.map(([key])=>'<td>'+h(r[key])+'</td>').join("")+(action?'<td>'+action(r)+'</td>':'')+'</tr>').join("")+'</tbody></table></div>';
 }
+function normalizeGuardian(value) {
+  const number = String(value || "").trim();
+  if (/^01[3-9]\d{8}$/.test(number)) return "+88" + number;
+  if (/^8801[3-9]\d{8}$/.test(number)) return "+" + number;
+  return /^\+8801[3-9]\d{8}$/.test(number) ? number : null;
+}
 function fields() {
   switch (tab) {
     case "student": {
@@ -49,7 +55,7 @@ function fields() {
       return field("uid","Firebase Auth UID","text",true,record.id,'pattern="[A-Za-z0-9_-]{1,128}"')+
         field("name",tr("নাম","Name"),"text",true,record.name)+field("batch",tr("ব্যাচ","Batch"),"text",true,record.batch)+field("roll",tr("রোল","Roll"),"text",true,record.roll)+
         field("college",tr("কলেজ","College"),"text",false,record.college)+field("address",tr("ঠিকানা","Address"),"text",false,record.address)+
-        field("guardian",tr("অভিভাবকের ফোন (+880...)","Guardian phone (+880...)"),"tel",true,record.guardian,'pattern="\\+[1-9][0-9]{9,14}"');
+        field("guardian",tr("অভিভাবকের মোবাইল (01... / +880...)","Guardian mobile (01... / +880...)"),"tel",true,record.guardian,'pattern="(?:\\+?880|0)1[3-9][0-9]{8}"');
     }
     case "attendance": return studentField()+dayField()+stateField();
     case "marks": return studentField()+dayField()+field("title",tr("পরীক্ষা","Exam"))+
@@ -96,9 +102,20 @@ function render() {
   const editor=$("editor");
   if(editor) {
     editor.onsubmit=save;
+    if (tab === "resources") {
+      const type = valueOf(editor,"type"), publicity = valueOf(editor,"public");
+      const updatePolicy = () => {
+        const protectedType = ["pdf","book","slides","bank"].includes(type.value);
+        if (protectedType) publicity.checked = false;
+        publicity.disabled = protectedType;
+      };
+      type.onchange = updatePolicy;
+      updatePolicy();
+    }
     const chooser=valueOf(editor,"uid");
     if(chooser?.tagName==="SELECT") chooser.onchange=async()=>{
-      student=chooser.value; entries=[]; await refreshList();
+      // Never carry a selected student's editing ID and fields to a different student.
+      student=chooser.value; entries=[]; ++listVersion; render(); await refreshList();
     };
     editor.onreset=event=>{
       event.preventDefault();
@@ -122,8 +139,8 @@ function renderEntries() {
     const rate=attendance.length ? Math.round(100*attendance.filter(r=>r.state==="present").length/attendance.length)+"%" : "—";
     const records = tab==="student" ? entries.filter(r=>r.kind!=="assessment") : entries.filter(r=>r.kind===tab);
     box.innerHTML='<h3>'+tr("শিক্ষার্থীর রেকর্ড","Student records")+'</h3><p>'+tr("উপস্থিতির হার ","Attendance ")+rate+'</p>'+
-      table([["date",tr("তারিখ","Date")],["kind",tr("ধরন","Type")],["title",tr("বিবরণ","Details")],["summary",tr("অবস্থা / নম্বর / টাকা","Status / marks / fees")],["sms",tr("মেসেজ","SMS")],["correction",tr("হাজিরা সংশোধন","Attendance corrections")]],
-      records.map(r=>({...r,summary:r.kind==="marks"?r.score+"/"+r.total:r.kind==="fees"?"৳"+r.amount+" · "+r.state:r.state,sms:r.message ? [r.message.status,r.message.updatedAt].filter(Boolean).join(" · ") : "—",correction:(r.corrections||[]).map(change=>change.from+" → "+change.to+" · "+change.at).join(" / ")})),r=>
+      table([["date",tr("তারিখ","Date")],["kind",tr("ধরন","Type")],["title",tr("বিবরণ","Details")],["summary",tr("অবস্থা / নম্বর / টাকা","Status / marks / fees")],["dueDateDisplay",tr("শেষ তারিখ","Fee deadline")],["sms",tr("মেসেজ","SMS")],["correction",tr("হাজিরা সংশোধন","Attendance corrections")]],
+      records.map(r=>({...r,dueDateDisplay:r.kind==="fees"?(r.dueDate || tr("মাসের শেষ দিন","Month-end")):"—",summary:r.kind==="marks"?r.score+"/"+r.total:r.kind==="fees"?"৳"+r.amount+" · "+r.state:r.state,sms:r.message ? [r.message.status,r.message.updatedAt].filter(Boolean).join(" · ") : "—",correction:(r.corrections||[]).map(change=>change.from+" → "+change.to+" · "+change.at).join(" / ")})),r=>
       (tab==="student"?"":'<button data-edit="'+h(r.id)+'">'+tr("সম্পাদনা","Edit")+'</button>')+
       (r.kind==="attendance"&&r.state==="absent"?'<button data-sms="'+h(r.id)+'">SMS</button>':''));
   } else box.replaceChildren();
@@ -140,6 +157,7 @@ function renderEntries() {
   box.querySelectorAll("[data-edit]").forEach(button=>button.onclick=()=>{
     const record=[...listed,...entries].find(r=>r.id===button.dataset.edit);
     const form=$("editor");
+    if (!record || !form) return;
     if (tab === "fees") valueOf(form,"dueDate").value = "";
     if (["notices","resources","quizzes"].includes(tab)) valueOf(form,"batch").value = "";
     for(const [key,value] of Object.entries(record)) {
@@ -148,14 +166,18 @@ function renderEntries() {
       if(input.type==="checkbox") input.checked=!!value;
       else input.value=Array.isArray(value)?value.join(" | "):key==="answer"?value+1:value;
     }
+    if(tab==="resources") valueOf(form,"type").dispatchEvent(new Event("change"));
     valueOf(form,"editId").value=record.id;
+    $("editor-status").textContent = tr("রেকর্ড সম্পাদনা করছেন। পরিবর্তনের পর সংরক্ষণ করুন।", "Editing record. Save to apply changes.");
     form.scrollIntoView({block:"center"});
   });
   box.querySelectorAll("[data-sms]").forEach(button=>button.onclick=async()=>{
     button.disabled=true;
     const record=entries.find(r=>r.id===button.dataset.sms);
+    if (!record) return;
+    const uid = student;
     let note;
-    try { note = (await sendSMS(student,record.id)).status; }
+    try { note = (await sendSMS(uid,record.id)).status; }
     catch(error) { note = error.message; }
     finally {
       await refreshList();
@@ -207,7 +229,6 @@ async function save(event) {
   event.preventDefault();
   const form=event.currentTarget;
   const button=form.querySelector("button");
-  const status=$("editor-status");
   const mode=tab;
   const data=Object.fromEntries(new FormData(form));
   for(const key of Object.keys(data)) data[key]=data[key].trim();
@@ -217,6 +238,9 @@ async function save(event) {
   let note="";
   try {
     if(mode==="student") {
+      const guardian = normalizeGuardian(data.guardian);
+      if (!guardian) throw new Error(tr("সঠিক বাংলাদেশি মোবাইল নম্বর দিন।", "Enter a valid Bangladeshi mobile number."));
+      data.guardian = guardian;
       await db.doc("students/"+uid).set(data,{merge:true});
       students=rows(await db.collection("students").get());
       student=uid; render();
@@ -230,12 +254,18 @@ async function save(event) {
         transaction.set(teacherRef, {...data, photoUpdatedAt}, {merge:true});
       });
     } else if(["attendance","marks","fees"].includes(mode)) {
+      if (!students.some(s=>s.id===uid)) throw new Error(tr("শিক্ষার্থী নির্বাচন করুন।", "Select a student."));
+      if (editId && !entries.some(r=>r.id===editId && r.kind===mode)) throw new Error(tr("রেকর্ড আবার নির্বাচন করুন।", "Select the record again."));
       data.kind=mode;
       if(mode==="marks") {
         data.score=Number(data.score); data.total=Number(data.total);
-        if(data.score>data.total) throw new Error(tr("প্রাপ্ত নম্বর পূর্ণমানের বেশি হতে পারে না।","Score cannot exceed the maximum."));
+        if(!Number.isFinite(data.score) || !Number.isFinite(data.total) || data.score<0 || data.total<=0 || data.score>data.total) throw new Error(tr("প্রাপ্ত নম্বর পূর্ণমানের বেশি হতে পারে না।","Score cannot exceed the maximum."));
       }
-      if(mode==="fees") data.amount=Number(data.amount);
+      if(mode==="fees") {
+        data.amount=Number(data.amount);
+        if (!Number.isFinite(data.amount) || data.amount<0 || !/^\d{4}-(0[1-9]|1[0-2])$/.test(data.date)) throw new Error(tr("সঠিক মাস ও টাকার পরিমাণ দিন।", "Enter a valid month and amount."));
+        if (data.dueDate && (!/^\d{4}-\d{2}-\d{2}$/.test(data.dueDate) || !Number.isFinite(+new Date(data.dueDate)) || new Date(data.dueDate).toISOString().slice(0,10)!==data.dueDate)) throw new Error(tr("শেষ তারিখ ঠিক করে দিন।", "Enter a valid deadline."));
+      }
       if(mode==="attendance" && editId && editId!=="attendance_"+data.date) throw new Error(tr("তারিখ বদলাতে নতুন রেকর্ড দিন।","Create a new record to use a different date."));
       if(mode==="fees" && editId && editId!=="fees_"+data.date) throw new Error(tr("মাস বদলাতে নতুন রেকর্ড দিন।","Create a new record to use a different month."));
       const collection=db.collection("students/"+uid+"/records");
@@ -256,10 +286,12 @@ async function save(event) {
       data.public=!!data.public;
       if(data.batch && data.public) throw new Error(tr("ব্যাচের কনটেন্ট ব্যক্তিগত রাখুন।","Keep batch content private."));
       if(mode==="resources") {
+        if (["pdf","book","slides","bank"].includes(data.type) && data.public) throw new Error(tr("স্টাডি ফাইল ব্যক্তিগত রাখুন।", "Study documents must remain private."));
         const privatePath = "gs://" + firebaseConfig.storageBucket + "/private-materials/";
         const webLink = /^https?:\/\//i.test(data.url);
-        const existingLink = listed.some(item => item.id === editId && item.public !== true && item.url === data.url);
-        if (data.public ? !webLink : !data.url.startsWith(privatePath) && !(webLink && existingLink))
+        const privateName = data.url.startsWith(privatePath) ? data.url.slice(privatePath.length) : "";
+        const validPrivate = /^[\w./-]+\.(?:pdf|png|jpe?g|pptx|mp4)$/i.test(privateName) && !privateName.split("/").some(part=>!part||part==="."||part==="..");
+        if (data.public ? !webLink : !validPrivate)
           throw new Error(tr("পাবলিক কনটেন্টে ওয়েব লিংক এবং ব্যক্তিগত ফাইলে gs:// ঠিকানা দিন।","Use a web link for public content and a gs:// address for private files."));
       }
       if(mode==="quizzes") {
@@ -272,9 +304,11 @@ async function save(event) {
       await (editId ? collection.doc(editId).set(data) : collection.add(data));
       if(!editId) form.reset();
     }
+    // After saving, reset edit state; keep the current student selection.
+    if (tab===mode && ["attendance","marks","fees","resources","quizzes","notices"].includes(mode)) render();
     await refreshList();
     if(tab===mode&&$("editor-status")) $("editor-status").textContent=tr("সংরক্ষিত।","Saved.")+(note?" SMS: "+note:"");
-  } catch(error) { status.textContent=error.message; }
+  } catch(error) { if (tab===mode && $("editor-status")) $("editor-status").textContent=error.message; }
   finally { button.disabled=false; }
 }
 

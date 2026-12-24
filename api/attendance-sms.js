@@ -1,3 +1,4 @@
+import { firebaseConfig } from "../firebase-config.js";
 class RequestError extends Error {
   constructor(status, message) {
     super(message);
@@ -29,7 +30,7 @@ export default async function handler(req, res) {
   const assessment = typeof id === "string" && assessmentId.test(id);
   if(typeof uid!=="string"||typeof id!=="string"||!/^[\w-]{1,128}$/.test(uid)||(!assessment&&!attendanceId.test(id)))
     return res.status(400).json({error:"Invalid student record."});
-  if(!project||!apiKey||!sender)
+  if(project!==firebaseConfig.projectId||!apiKey||!sender)
     return res.status(503).json({error:"SMS provider setup is required."});
 
   const base = "https://firestore.googleapis.com/v1/projects/"+encodeURIComponent(project)+"/databases/(default)/documents/";
@@ -49,6 +50,16 @@ export default async function handler(req, res) {
   }
 
   try {
+    const account = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key="+encodeURIComponent(firebaseConfig.apiKey), {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({idToken:authorization.slice(7)}), signal:AbortSignal.timeout(8000)
+    });
+    if (!account.ok) throw new RequestError(account.status===400||account.status===401?401:503,"Sign-in could not be verified.");
+    const identity = (await account.json()).users?.[0]?.localId;
+    if (!identity || !/^[\w-]{1,128}$/.test(identity)) throw new RequestError(401,"Sign-in required.");
+    await firestore("admins/"+identity).catch(error => {
+      if (error.status===404 || error.status===403) throw new RequestError(403,"Admin access required.");
+      throw error;
+    });
     const path="students/"+uid+"/records/"+encodeURIComponent(id);
     const [student,record]=await Promise.all([firestore("students/"+uid),firestore(path)]);
     const fields=record.fields;
@@ -74,7 +85,9 @@ export default async function handler(req, res) {
     if(sid||["sending","unknown","submitted"].includes(status))
       return res.status(200).json({status});
 
-    const guardian=unpack(student.fields.guardian);
+    let guardian=unpack(student.fields.guardian).trim();
+    if (/^01[3-9]\d{8}$/.test(guardian)) guardian="+88"+guardian;
+    if (/^8801[3-9]\d{8}$/.test(guardian)) guardian="+"+guardian;
     if(!/^\+8801[3-9]\d{8}$/.test(guardian))
       throw new RequestError(422,"Use a Bangladeshi guardian mobile number in +880 format.");
 

@@ -61,11 +61,11 @@ try {
       } catch { $("admission-status").textContent = tr("আবেদন জমা হয়নি। আবার চেষ্টা করো।","Could not submit. Try again."); }
       finally { button.disabled = false; }
     };
-    const [noticeResult, teacherResult] = await Promise.all([
+    const [noticeResult, teacherResult] = await Promise.allSettled([
       db.collection("notices").where("public", "==", true).get(), db.doc("settings/teacher").get()
     ]);
-    notices = rows(noticeResult).sort((a,b) => (b.date || "").localeCompare(a.date || ""));
-    teacher = teacherResult.data() || {};
+    if (noticeResult.status === "fulfilled") notices = rows(noticeResult.value).sort((a,b) => String(b.date || "").localeCompare(String(a.date || "")));
+    if (teacherResult.status === "fulfilled") teacher = teacherResult.value.data() || {};
     render();
   } else {
     const status = $("admission-status");

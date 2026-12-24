@@ -105,3 +105,6 @@ body.sc-page{margin:0;background:var(--sc-bg);color:var(--sc-ink);font-family:In
   .sc-page button, .sc-page .sc-button { min-height: 42px; box-sizing: border-box; }
   .sc-page .sc-form input, .sc-page .sc-form select, .sc-page .sc-select { font-size: 16px; }
 }
+
+/* Explicitly honor the HTML hidden attribute even on controls with author-defined display. */
+.sc-page [hidden] { display: none !important; }

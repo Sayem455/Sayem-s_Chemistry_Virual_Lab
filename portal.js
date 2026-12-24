@@ -2,7 +2,8 @@ import { assessmentSheet, printAssessment } from "./assessment.js";
 import {$, bindAuth, connect, escapeHTML as h, lang, languageButton, rows, safeURL, setupMessage, tr} from "./shared.js";
 import {chapters, starter, starterQuiz, types, chapterReview} from "./content.js";
 import {qualitativeSlideGroups} from "./qualitative-slides.js";
-let chapter = "1-2";
+const requestedChapter = new URLSearchParams(location.search).get("chapter");
+let chapter = chapters.some(([id]) => id === requestedChapter) ? requestedChapter : "1-2";
 let resources = [];
 let quizzes = [];
 let notices = [];
@@ -13,11 +14,14 @@ let user = null;
 let session = 0;
 let protectedVersion = 0;
 let unsubscribeRecords;
+let unsubscribeProfile;
+let accessTimer;
 let access = { state: "sign-in" };
 let privateResources = [];
 let privateQuizzes = [];
 
 async function studyRequest(query = "") {
+  if (!user) throw new Error("Sign in required");
   const token = await user.getIdToken();
   return fetch("/api/study-materials" + query, {
     headers: { Authorization: "Bearer " + token },
@@ -49,7 +53,7 @@ async function refreshAccess() {
 function accessMessage() {
   if (access.state === "open") return "";
   const dues = access.state === "overdue" && Array.isArray(access.overdue)
-    ? access.overdue.map(item => h(item.month) + " · ৳" + h(item.amount)).join(", ")
+    ? access.overdue.map(item => h(item.month || tr("তারিখ অজানা", "Unknown month")) + " · ৳" + h(item.amount ?? tr("অজানা", "Unknown")) + (item.deadline ? " (" + h(item.deadline) + ")" : "")).join(", ")
     : "";
   const message = dues ? tr("বকেয়া ফি: ", "Overdue fees: ") + dues + ". " +
     tr("ফি পরিশোধের হিসাব আপডেট হলে ক্লাসের উপকরণ খুলবে।", "Class materials reopen once your payment is recorded.")
@@ -59,7 +63,8 @@ function accessMessage() {
     : tr("স্টাডি ম্যাটেরিয়ালসের অ্যাক্সেস যাচাই করা যায়নি। কিছুক্ষণ পরে আবার চেষ্টা করো।", "Study-material access could not be verified. Try again shortly.");
   return '<section class="sc-card" role="status"><p>' + message +
     '</p><a class="sc-button" href="#' + (dues ? 'fees' : 'dashboard') + '">' +
-    (dues ? tr("ফি ও পরিশোধের নির্দেশনা", "Fees and payment instructions") : tr("আমার ড্যাশবোর্ড", "My dashboard")) + '</a></section>';
+    (dues ? tr("ফি ও পরিশোধের নির্দেশনা", "Fees and payment instructions") : tr("আমার ড্যাশবোর্ড", "My dashboard")) + '</a>' +
+    (profile && access.state !== "checking" ? ' <button type="button" id="retry-access">'+tr("আবার যাচাই করো", "Check again")+'</button>' : '') + '</section>';
 }
 
 async function downloadStudyFile(event) {
@@ -80,7 +85,9 @@ async function downloadStudyFile(event) {
     const link = document.createElement("a");
     link.href = url;
     link.download = name || "study-material";
+    document.body.append(link);
     link.click();
+    link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   } catch {
     if (button.isConnected) $("study-download-status").textContent = tr("ফাইল পাওয়া যায়নি। আবার চেষ্টা করো।", "Could not get the file. Try again.");
@@ -97,6 +104,8 @@ function resourceLink(item) {
     const query = item.privateFile ? "resource=" + encodeURIComponent(item.id) : "asset=" + encodeURIComponent(item.url.slice(10));
     return '<li><button type="button" class="sc-button" data-study-file="'+h(query)+'">'+title+'</button></li>';
   }
+  // Never expose a legacy direct link to a protected document.
+  if (!["experiment", "video", "model"].includes(item.type) || item.public !== true || item.batch) return "";
   const url = safeURL(item.url);
   return url ? '<li><a href="'+h(url)+'">'+title+'</a></li>' : "";
 }
@@ -111,7 +120,11 @@ function render() {
   content.innerHTML = '<div class="sc-actions sc-tabs"><a class="sc-button" href="#learn">'+tr("অধ্যায়","Chapters")+'</a><a class="sc-button" href="#practice">MCQ</a><a class="sc-button" href="#dashboard">'+tr("আমার ড্যাশবোর্ড","My dashboard")+'</a><a class="sc-button" href="lab.html">Virtual Lab ↗</a></div>'+
     '<section class="sc-card" id="learn"><h2>'+tr("অধ্যায় বেছে নাও","Choose a chapter")+'</h2><select class="sc-select" aria-label="'+tr("অধ্যায়","Chapter")+'" id="chapter">'+chapters.map(([id,bn,en])=>'<option value="'+id+'">'+id+' · '+tr(bn,en)+'</option>').join("")+'</select></section><div id="chapter-content"></div>';
   $("chapter").value = chapter;
-  $("chapter").onchange = event => { chapter = event.target.value; renderChapter(); };
+  $("chapter").onchange = event => {
+    chapter = event.target.value;
+    const url = new URL(location.href); url.searchParams.set("chapter", chapter); history.replaceState(null, "", url);
+    renderChapter();
+  };
   renderChapter();
   renderDashboard();
 }
@@ -126,14 +139,17 @@ function renderChapter() {
     const links = items.filter(item=>item.type===type).map(resourceLink).join("");
     const slideGroups = type === "slides" && chapter === "1-2" && access.state === "open" ? renderSlideGroups() : "";
     const resourceList = links ? '<ul>'+links+'</ul>' : "";
+    const protectedType = ["pdf", "book", "slides", "bank"].includes(type);
+    if (protectedType && access.state !== "open") return '';
     return '<article class="sc-card"><h3>'+names[lang()==="en"?1:0]+'</h3>'+
       (resourceList+slideGroups || '<p>'+tr("উপকরণ প্রকাশের অপেক্ষায়।","Materials pending publication.")+'</p>')+'</article>';
   }).join("");
-  const questions = [...starterQuiz,...quizzes,...privateQuizzes].filter(q=>q.chapter===chapter && Array.isArray(q.options));
+  const questions = [...starterQuiz,...quizzes.filter(q=>!q.batch),...privateQuizzes].filter(q=>q.chapter===chapter && Array.isArray(q.options) && q.options.length>1 && Number.isInteger(q.answer) && q.answer>=0 && q.answer<q.options.length);
   $("chapter-content").innerHTML = accessMessage() + review + '<p id="study-download-status" role="status"></p><div class="sc-grid">'+groups+'</div><section id="practice" class="sc-card sc-quiz"><h2>'+tr("MCQ প্র্যাকটিস","MCQ practice")+'</h2>'+
     (questions.length ? '<form id="quiz">'+questions.map((q,i)=>'<fieldset><legend>'+ (i+1)+'. '+h(tr(q.title,q.titleEn||q.title))+'</legend>'+
     tr(q.options,q.optionsEn?.length===q.options.length?q.optionsEn:q.options).map((option,j)=>'<label><input required type="radio" name="q'+i+'" value="'+j+'"> '+h(option)+'</label>').join("")+
     '<p id="feedback-'+i+'"></p></fieldset>').join("")+'<button>'+tr("উত্তর মিলিয়ে দেখো","Check answers")+'</button> <button type="reset" aria-pressed="false">'+tr("আবার শুরু করো","Try again")+'</button><p id="quiz-result" class="sc-result" role="status"></p></form>' : '<p>'+tr("এই অধ্যায়ের প্রশ্ন প্রকাশের অপেক্ষায়।","Questions for this chapter are pending publication.")+'</p>')+'</section>';
+  if ($("retry-access")) $("retry-access").onclick = refreshAccess;
   $("chapter-content").querySelectorAll("[data-study-file]").forEach(button => button.onclick = downloadStudyFile);
   const quiz = $("quiz");
   if (!quiz) return;
@@ -159,18 +175,18 @@ function renderDashboard() {
     area.replaceChildren();
     return;
   }
-  const table = (records, columns) => records.length ? '<div class="sc-scroll"><table class="sc-table"><tbody>'+records.map(record=>'<tr>'+columns.map(key=>'<td>'+h(record[key])+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>' : '<p>'+tr("এখনো তথ্য যোগ হয়নি।","No records yet.")+'</p>';
+  const table = (records, columns, headers = columns) => records.length ? '<div class="sc-scroll"><table class="sc-table"><thead><tr>'+headers.map(label=>'<th scope="col">'+h(label)+'</th>').join("")+'</tr></thead><tbody>'+records.map(record=>'<tr>'+columns.map(key=>'<td>'+h(record[key])+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>' : '<p>'+tr("এখনো তথ্য যোগ হয়নি।","No records yet.")+'</p>';
   const byKind = kind => studentRecords.filter(r=>r.kind===kind).sort((a,b)=>String(b.date || "").localeCompare(String(a.date || "")));
   const attendance = byKind("attendance");
   const present = attendance.filter(r=>r.state==="present").length;
   const paid = byKind("fees").filter(r=>r.state==="paid").reduce((n,r)=>n+Number(r.amount),0);
   const due = byKind("fees").filter(r=>r.state==="due").reduce((n,r)=>n+Number(r.amount),0);
-  const upcoming = notices.filter(n=>!n.batch || n.batch===profile.batch).sort((a,b)=>a.date.localeCompare(b.date));
+  const upcoming = notices.filter(n=>!n.batch || n.batch===profile.batch).sort((a,b)=>String(a.date || "").localeCompare(String(b.date || "")));
   area.innerHTML = '<section class="sc-card"><h2>'+h(profile.name)+'</h2><p>'+h(profile.batch)+' · '+h(profile.roll)+'</p><p>'+h(user.email)+'</p><p><a class="sc-button" href="#assessment">'+tr("অ্যাসেসমেন্ট শিট","Assessment record")+'</a></p><p>'+tr("উপস্থিতির হার ","Attendance ")+(attendance.length ? Math.round(100*present/attendance.length)+"%" : "—")+' · '+tr("পরিশোধ ","Paid ")+'৳'+paid+' · '+tr("বকেয়া ","Due ")+'৳'+due+'</p></section>'+
-    '<section class="sc-card"><h2>'+tr("রুটিন ও নোটিশ","Schedule and notices")+'</h2>'+table(upcoming.map(n=>({...n,title:tr(n.title,n.titleEn||n.title),body:tr(n.body,n.bodyEn||n.body)})),["date","title","body"])+'</section>'+
-    '<section class="sc-card" id="marks"><h2>'+tr("মার্কশিট · সর্বশেষ নম্বর আগে","Marksheet · latest first")+'</h2>'+table(byKind("marks").map(r=>({...r,score:r.score+"/"+r.total})),["date","title","score"])+'</section>'+
-    '<section class="sc-card"><h2>'+tr("হাজিরা","Attendance")+'</h2>'+table(attendance.map(r=>({...r,state:r.state==="present"?tr("উপস্থিত","Present"):tr("অনুপস্থিত","Absent")})),["date","state"])+'</section>'+
-    '<section class="sc-card" id="fees"><h2>'+tr("বেতন","Fees")+'</h2><p>'+tr("ফি পরিশোধের জন্য কোচিং অফিসে যোগাযোগ করো।","Contact the coaching office to pay your fees.")+'</p>'+table(byKind("fees").map(r=>({...r,state:r.state==="paid"?tr("পরিশোধিত","Paid"):tr("বকেয়া","Due")})),["date","title","amount","state"])+'</section>';
+    '<section class="sc-card"><h2>'+tr("রুটিন ও নোটিশ","Schedule and notices")+'</h2>'+table(upcoming.map(n=>({...n,title:tr(n.title,n.titleEn||n.title),body:tr(n.body,n.bodyEn||n.body)})),["date","title","body"],[tr("তারিখ","Date"),tr("শিরোনাম","Title"),tr("বিবরণ","Details")])+'</section>'+
+    '<section class="sc-card" id="marks"><h2>'+tr("মার্কশিট · সর্বশেষ নম্বর আগে","Marksheet · latest first")+'</h2>'+table(byKind("marks").map(r=>({...r,score:r.score+"/"+r.total})),["date","title","score"],[tr("তারিখ","Date"),tr("পরীক্ষা","Exam"),tr("নম্বর","Score")])+'</section>'+
+    '<section class="sc-card"><h2>'+tr("হাজিরা","Attendance")+'</h2>'+table(attendance.map(r=>({...r,state:r.state==="present"?tr("উপস্থিত","Present"):tr("অনুপস্থিত","Absent")})),["date","state"],[tr("তারিখ","Date"),tr("অবস্থা","Status")])+'</section>'+
+    '<section class="sc-card" id="fees"><h2>'+tr("বেতন","Fees")+'</h2><p>'+tr("ফি পরিশোধের জন্য কোচিং অফিসে যোগাযোগ করো।","Contact the coaching office to pay your fees.")+'</p>'+table(byKind("fees").map(r=>({...r,dueDate:r.dueDate || tr("মাসের শেষ দিন","Month-end"),state:r.state==="paid"?tr("পরিশোধিত","Paid"):tr("বকেয়া","Due")})),["date","title","amount","dueDate","state"],[tr("মাস","Month"),tr("বিবরণ","Details"),tr("টাকা","Amount"),tr("শেষ তারিখ","Deadline"),tr("অবস্থা","Status")])+'</section>';
   const assessments = byKind("assessment");
   area.insertAdjacentHTML("beforeend", '<section class="sc-card" id="assessment">'+assessmentSheet(profile, assessments)+
     '<p class="assessment-actions"><button id="print-assessment" type="button">'+tr("প্রিন্ট / PDF","Print / PDF")+'</button></p></section>');
@@ -182,6 +198,8 @@ async function load(userValue) {
   const generation = ++session;
   ++protectedVersion;
   unsubscribeRecords?.();
+  unsubscribeProfile?.();
+  clearInterval(accessTimer);
   user = userValue;
   profile = null;
   studentRecords = [];
@@ -200,7 +218,7 @@ async function load(userValue) {
     // Load the student records independently of optional content and notices.
     const [recordsResult, ...results] = await Promise.allSettled([
       studentProfile ? db.collection("students/"+user.uid+"/records").get() : null,
-      publicly("resources"),publicly("quizzes"),publicly("notices"),
+      db.collection("resources").where("public","==",true).where("type","in",["experiment","video","model"]).get(),publicly("quizzes"),publicly("notices"),
       studentProfile ? db.collection("notices").where("batch","==",studentProfile.batch).get() : null,
       studentProfile ? db.collection("notices").where("batch","==","").get() : null]);
     if (generation !== session) return;
@@ -216,6 +234,15 @@ async function load(userValue) {
     else if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
     if (profile) {
       void refreshAccess();
+      // Re-check even if the student keeps the portal open through midnight or a fee deadline.
+      accessTimer = setInterval(refreshAccess, 60000);
+      unsubscribeProfile = db.doc("students/"+user.uid).onSnapshot(snapshot => {
+        if (generation !== session || snapshot.metadata.fromCache) return;
+        const next = snapshot.data();
+        if (!next || next.batch !== profile?.batch) { void load(userValue); return; }
+        profile = next;
+        renderDashboard();
+      }, () => { if (generation === session) { access = { state: "unavailable" }; privateResources = []; privateQuizzes = []; ++protectedVersion; renderChapter(); } });
       let fees = JSON.stringify(studentRecords.filter(record => record.kind === "fees"));
       unsubscribeRecords = db.collection("students/"+user.uid+"/records").onSnapshot(snapshot => {
         if (generation !== session || snapshot.metadata.fromCache) return;
@@ -230,7 +257,7 @@ async function load(userValue) {
           renderChapter();
           void refreshAccess();
         }
-      });
+      }, () => { if (generation === session) { access = { state: "unavailable" }; privateResources = []; privateQuizzes = []; ++protectedVersion; renderChapter(); } });
     }
   } catch {
     if (generation === session) {
@@ -241,6 +268,7 @@ async function load(userValue) {
   }
 }
 window.addEventListener("focus", refreshAccess);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) void refreshAccess(); });
 languageButton(render);
 if(location.hash === "#marks") $("dashboard").scrollIntoView();
 try {
